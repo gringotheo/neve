@@ -1,0 +1,58 @@
+# Checks every push, and publishes the app on GitHub Pages from main.
+# Repository settings: Pages > Source = "GitHub Actions"; Secrets and variables > Actions >
+# secret VITE_PMG_APIKEY (account features; the app works without it).
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npx eslint .
+      - run: npm test
+      - name: Build
+        run: |
+          # A project site lives under /<repository>/; a <user>.github.io site at the root.
+          case "${{ github.event.repository.name }}" in
+            *.github.io) export BASE_PATH=/ ;;
+            *) export BASE_PATH="/${{ github.event.repository.name }}/" ;;
+          esac
+          npm run build
+        env:
+          VITE_PMG_APIKEY: ${{ secrets.VITE_PMG_APIKEY }}
+      - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

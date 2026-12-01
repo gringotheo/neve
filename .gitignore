@@ -1,0 +1,26 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.vite
+
+# test output
+test-results
+playwright-report
+node_modules.bak
+
+# Local working notes (not part of the app)
+CLAUDE.md
+.claude/
+docs/BACKLOG.md
+docs/PROJECT.md
+docs/environment.md
+docs/account-api.md
+VPS-SETUP.txt
+docs/private/
+docs/landmines.md

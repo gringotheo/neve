@@ -1,0 +1,5284 @@
+/* ---------- App frame ---------- */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg); /* full width at every size: no centred column */
+  position: relative;
+}
+
+.app-main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+}
+
+/* ---------- Tab bar ---------- */
+.tabbar {
+  display: flex;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+}
+
+.tab {
+  flex: 1;
+  min-height: var(--touch);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tab-pill {
+  display: flex;
+  padding: 4px 0;
+}
+
+.tab[aria-current="page"] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Active tab: the icon's outline gets a light fill (no pill, as on the canvas). */
+.tab[aria-current="page"] svg > :first-child {
+  fill: currentColor;
+  fill-opacity: 0.14;
+}
+
+/* ---------- Map screen (home, proposal B) ---------- */
+/* Phone: the map is kept in the frame, under the screen, and only hidden on other tabs, so it
+   never has to be rebuilt. Hidden = invisible but still sized: a 0-px map
+   would have to re-measure and redraw when shown again. */
+.phone-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-map {
+  position: absolute;
+  inset: 0;
+  min-height: 480px;
+  z-index: 0;
+}
+
+.phone-map[data-off] {
+  visibility: hidden;
+}
+
+.phone-stage > .app-main {
+  z-index: 1;
+}
+
+/* Over the map, the screen lets taps and drags through, except on its sheet. */
+.phone-stage[data-map] > .app-main,
+.map-screen {
+  pointer-events: none;
+}
+
+.map-screen .sheet {
+  pointer-events: auto;
+}
+
+.map-screen {
+  position: relative;
+  height: 100%;
+  min-height: 480px;
+  overflow: hidden;
+  /* "clip", not just "hidden": a hidden box can still be scrolled by the browser. Focusing a
+     heading in the sheet while it slid in scrolled this box by 476 px, leaving the sheet drawn at
+     the top with its content cut (motion rule 1 "never blank"). */
+  overflow: clip;
+}
+
+/* The map and its buttons; fills the map screen (phone) or the window (computer). */
+.map-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.map-canvas,
+.map-fallback {
+  position: absolute;
+  inset: 0;
+  background: var(--map-land);
+}
+
+.map-gl {
+  width: 100%;
+  height: 100%;
+  /* Until the lines are on, the plain land colour behind; then a short fade. */
+  opacity: 0;
+  transition: opacity var(--dur-normal) var(--ease-out);
+}
+
+.map-gl[data-ready] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-gl {
+    transition: none;
+  }
+}
+
+.map-fallback {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 25% 24px 0;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Réglages: a round gear button floating top-left on the map */
+.map-settings {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 5;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+
+/* Map credits (ⓘ): bottom-LEFT of the visible map, just above the bottom sheet, following it
+   (was bottom right, under the new + / −). Like the computer's. Never
+   higher than below the map buttons; when the sheet is fully open it simply goes under it.
+   Required by the OpenStreetMap / OpenFreeMap licences. Opened, the text unfolds to the right. */
+.map-stage .maplibregl-ctrl-bottom-right {
+  right: auto;
+  left: 0;
+  bottom: min(var(--sheet-visible, 0px), calc(100% - 150px));
+  transition: bottom var(--dur-normal) var(--ease-out);
+}
+
+[data-sheet-dragging] .maplibregl-ctrl-bottom-right {
+  transition: none;
+}
+
+.map-stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  float: left;
+  margin: 0 0 8px 8px;
+}
+
+.map-stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact {
+  padding: 2px 0 2px 24px;
+}
+
+.map-stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show {
+  padding: 2px 8px 2px 28px;
+}
+
+.map-stage .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button {
+  right: auto;
+  left: 0;
+}
+
+/* The ⓘ, redrawn in our colours (MapLibre draws a black picture). */
+.map-stage .maplibregl-ctrl-attrib-button {
+  background-image: none !important;
+  background-color: transparent !important;
+}
+
+.map-stage .maplibregl-ctrl-attrib-button::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: var(--muted);
+  -webkit-mask: var(--info-icon) center / contain no-repeat;
+  mask: var(--info-icon) center / contain no-repeat;
+}
+
+.map-stage {
+  --info-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E");
+}
+
+/* The map buttons: one floating block with a divider. */
+.map-buttons {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+/* Phone: + / − in the bottom right corner, 12 px above the sheet and riding on it (the ⓘ that sat under them went bottom left). Over half-open, the sheet would push them
+   into layers + locate: they fade out (`data-sheet-high`, set by BottomSheet). The computer
+   places them in its own corner (.desktop-map .map-zoom). */
+.map-zoom {
+  top: auto;
+  bottom: calc(min(var(--sheet-visible, 0px), calc(100% - 150px)) + 12px);
+  transition:
+    bottom var(--dur-normal) var(--ease-out),
+    opacity var(--dur-quick) var(--ease-out);
+}
+
+[data-sheet-dragging] .map-zoom {
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+[data-sheet-high] .map-zoom {
+  opacity: 0;
+  visibility: hidden; /* out of the keyboard's way too, once faded */
+  transition:
+    opacity var(--dur-quick) var(--ease-out),
+    visibility 0s linear var(--dur-quick);
+}
+
+.map-button {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.map-button + .map-button {
+  border-top: 1px solid var(--line);
+}
+
+.map-button[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.map-button[aria-busy="true"] svg {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* ---------- Pressed state: Motion B "joueur" squash ---------- */
+button,
+a.primary-button,
+.interactive,
+.tab {
+  transition: transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out);
+}
+
+/* `a.primary-button`: a link drawn as a button (Titres' Valider / Contrôle) squashes like one. */
+button:active:not(:disabled),
+a.primary-button:active,
+.tab:active {
+  animation: squash var(--dur-normal) var(--ease-out) both;
+}
+
+@keyframes squash {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.9); }
+  70% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Rows and the map-button block are clipped by their rounded group: they highlight instead of
+   squashing, and their focus ring sits inside. */
+.list-row-inner.interactive:active,
+.map-button:active:not(:disabled) {
+  animation: none;
+  transform: none;
+  background: var(--pressed);
+}
+
+/* ---------- Pressing a row of a scrolling list ----------
+   One behaviour for every list you scroll: search and From / To results, trips, a stop's
+   departures, a line's stops, Horaires rows. No squash (on iPhone a scroll starts with :active:
+   the row under the finger popped, T). A rounded grey layer behind the row shows only once the
+   finger has stayed 0.1 s: a scroll never shows it, a real press does; it goes at once on
+   release. A layer (::before), not the row's background, so dividers stay straight. */
+.result,
+.trip-card,
+a.stop-row,
+.rail-link,
+.line-row,
+.poi-near-row,
+.step-via-toggle {
+  position: relative;
+  isolation: isolate;
+}
+
+/* `:not(:disabled)` so this outranks `button:active:not(:disabled)` (the squash): with `.result:active`
+   alone the squash still won on button rows (they popped on the iPhone). */
+.result:active:not(:disabled),
+.trip-card:active:not(:disabled),
+.rail-link:active:not(:disabled),
+.step-via-toggle:active:not(:disabled) {
+  animation: none;
+  transform: none;
+}
+
+.result::before,
+.trip-card::before,
+a.stop-row::before,
+.rail-link::before,
+.line-row::before,
+.poi-near-row::before,
+.step-via-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-md);
+  background: var(--pressed);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
+  pointer-events: none;
+}
+
+/* Rows that run edge to edge with their text: the grey reaches a little past it, and stops 4 px
+   short of the dividers above and below (it ran into them). */
+.result::before,
+a.stop-row::before,
+.poi-near-row::before {
+  inset: 4px -8px;
+}
+
+.trip-card::before {
+  border-radius: 18px;
+}
+
+/* A line's stops: the grey starts right of the coloured line (18 px dot column + gap), so the
+   line runs on unbroken. */
+.rail-link::before {
+  inset: 0 0 0 22px;
+}
+
+.line-row::before {
+  border-radius: var(--radius-lg);
+}
+
+/* "2 arrêts · 4 min ⌄" in a trip's steps: it squashed like a lone button and read as a buggy
+   pop (iPhone). A trip's steps scroll, so it takes this rule. */
+.step-via-toggle::before {
+  inset: 6px 0;
+  border-radius: var(--radius-sm);
+}
+
+.result:active:not(:disabled)::before,
+.trip-card:active::before,
+a.stop-row:active::before,
+.rail-link:active::before,
+.line-row:active::before,
+.poi-near-row:active::before,
+.step-via-toggle:active::before {
+  opacity: 1;
+  /* Fades in after the hold, like it fades out: snapping in at once read as a "pop"
+     . */
+  transition: opacity var(--dur-quick) var(--ease-out) var(--dur-hold);
+}
+
+.list-row-inner:focus-visible,
+.map-button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---------- Switch ---------- */
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 51px;
+  height: 31px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--track-off);
+  transition: background-color var(--dur-quick) var(--ease-out), transform var(--dur-quick) var(--ease-out);
+}
+
+/* 44 px touch area around the 31 px track. */
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+}
+
+.switch[aria-checked="true"] {
+  background: var(--accent);
+}
+
+.switch-knob {
+  display: block;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: var(--knob);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: transform var(--dur-normal) var(--ease-out);
+}
+
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(20px);
+}
+
+/* ---------- Segmented control ---------- */
+.segmented {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.segment {
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.segment[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-float);
+}
+
+/* ---------- Grouped list ---------- */
+.list-group {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.list-group > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.list-group > li {
+  animation: cascade-in var(--dur-normal) var(--ease-out) backwards;
+}
+
+.list-group > li:nth-child(1) { animation-delay: 0ms; }
+.list-group > li:nth-child(2) { animation-delay: 70ms; }
+.list-group > li:nth-child(3) { animation-delay: 140ms; }
+.list-group > li:nth-child(4) { animation-delay: 210ms; }
+.list-group > li:nth-child(n+5) { animation-delay: 280ms; }
+
+.list-row-inner {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+
+.list-row-leading {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.list-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.list-row-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.list-row-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.list-row-trailing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Overlapping mini line badges (layers sheet). */
+.badge-stack {
+  display: flex;
+  width: 42px; /* two 26 px badges overlapping by 10 (was three, 58 px) */
+}
+
+.badge-stack .line-badge {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.badge-stack .line-badge + .line-badge {
+  margin-left: -10px;
+}
+
+/* ---------- Modal sheet (over a dimmed backdrop) ---------- */
+.modal-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--backdrop);
+  animation: fade-in var(--dur-normal) var(--ease-out) both;
+}
+
+.modal-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--bg);
+  box-shadow: var(--shadow-sheet);
+  /* "backwards", never "both": a kept end frame would beat the drag transform. */
+  animation: sheet-up var(--dur-sheet) var(--ease-spring) backwards;
+  transition: transform var(--dur-sheet) var(--ease-spring);
+}
+
+/* The spring overshoots upward: this skirt fills the gap it would open under the sheet. */
+.modal-panel::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 48px;
+  background: inherit;
+}
+
+.modal-panel.dragging {
+  transition: none;
+}
+
+.modal-sheet.closing .modal-backdrop {
+  opacity: 0;
+  transition: opacity var(--dur-normal) var(--ease-out);
+}
+
+.modal-sheet.closing .modal-panel {
+  transform: translateY(100%);
+}
+
+.modal-grab {
+  touch-action: none;
+  padding: 8px 0 6px;
+  cursor: grab;
+}
+
+.modal-grab-bar {
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 14px;
+}
+
+.modal-title {
+  font-family: var(--display);
+  font-size: 22px;
+  font-weight: 800; /* same weight as every sheet title */
+  letter-spacing: -0.01em;
+}
+
+/* Same ✕ as a stop's (44 px soft square: one close button everywhere); white on
+   the grey menu sheet like the grey one on a white card. */
+.modal-close {
+  position: relative;
+  width: var(--touch);
+  height: var(--touch);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* 44 px touch area around the 34 px circle. */
+.modal-close::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+
+.modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A text-only sheet's body is a tab stop (air quality): its ring drawn inside, never cut. */
+.modal-body:focus-visible {
+  outline-offset: -3px;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.map-status {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  max-width: calc(100% - 140px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  text-align: center;
+  box-shadow: var(--shadow-float);
+}
+
+.map-status[hidden] {
+  display: none;
+}
+
+/* MapLibre's attribution, in the app's colours */
+/* MapLibre's attribution, in the app's colours. Scoped under .map-stage so these rules beat
+   MapLibre's own CSS (color: #000), which loads later with the map chunk: without that the
+   credits were black on the dark surface in dark mode. */
+.map-stage .maplibregl-ctrl-attrib,
+.map-stage .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: var(--surface) !important;
+  color: var(--muted);
+}
+
+.map-stage .maplibregl-ctrl-attrib a {
+  color: var(--text);
+}
+
+/* Closed credits: a small translucent ⓘ over the map. */
+.map-stage .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
+  background: color-mix(in srgb, var(--surface) 85%, transparent) !important;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
+  transition: transform var(--dur-sheet) var(--ease-spring);
+  will-change: transform;
+}
+
+.sheet.dragging {
+  transition: none;
+}
+
+/* Its first placement (opening a screen, switching tabs) appears at once: no slide (motion rule 3). */
+.sheet:not([data-placed]) {
+  transition: none;
+}
+
+.sheet-grab {
+  touch-action: none;
+  padding: 2px 16px 0;
+  cursor: grab;
+}
+
+/* The text cursor hides while the sheet slides (iOS drew it behind the moving field). */
+.sheet[data-sliding] input,
+.sheet.dragging input {
+  caret-color: transparent;
+}
+
+.sheet.dragging .sheet-grab {
+  cursor: grabbing;
+}
+
+.sheet-handle {
+  display: block;
+  width: 100%;
+  height: 24px;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+}
+
+.sheet-handle::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto;
+  border-radius: 3px;
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+/* 4 px on top (taken from the handle) so focus rings of the first row aren't cut. */
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+}
+
+.home-sheet,
+.stop-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stop-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.stop-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.stop-title h2 {
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.stop-title p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+/* Soft rounded squares (☆, ✕). */
+.stop-head .icon-button {
+  border-radius: var(--radius-md);
+}
+
+.stop-head .star-button {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.icon-button.soft {
+  background: var(--surface-2);
+}
+
+.line-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.error-text {
+  margin: 0;
+  color: var(--warn);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 50px;
+  padding: 0 14px 0 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+/* Inset ring (PgSearch): nothing outside the field for the sheet to cut. */
+.search-field:focus-within,
+.route-field[data-editing] {
+  /* Itinéraire: the field being filled keeps its ring when the keyboard closes. */
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px; /* 16px stops iOS zooming on focus */
+  color: var(--text);
+}
+
+.search-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.section-title {
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.empty-note {
+  margin: 0 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* ---------- Home sheet ---------- */
+
+/* Round 40–48 px button: profile, back. */
+.favourites {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.favourites-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* "Favoris" + "Modifier" / "OK". */
+.favourites-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.favourites-edit {
+  min-height: var(--touch);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.favourites-edit[data-done] {
+  padding: 0 18px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Edit mode: one grouped list, − / name + town / ≡. Not a ListGroup: its `overflow: hidden`
+   would cut the lifted row's shadow ("nothing cut by its container"). */
+.fav-edit {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: fade-in var(--dur-normal) var(--ease-out) both;
+}
+
+.fav-edit-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 6px 8px 6px 10px;
+  background: var(--bg);
+}
+
+.fav-edit-row:first-child {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.fav-edit-row:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.fav-edit-row:only-child {
+  border-radius: var(--radius-lg);
+}
+
+/* The divider is a layer, not a border: it moves with its row while another is dragged. */
+.fav-edit-row + .fav-edit-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* While a row is held, the others slide aside to show where it will land. */
+.fav-edit[data-dragging] .fav-edit-row {
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+
+.fav-edit .fav-edit-row[data-lifted] {
+  z-index: 2;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  transition: none;
+}
+
+.fav-edit-row[data-lifted]::before,
+.fav-edit-row[data-lifted] + .fav-edit-row::before {
+  display: none;
+}
+
+.fav-edit-remove,
+.fav-edit-grip {
+  width: var(--touch);
+  height: var(--touch);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+}
+
+.fav-edit-remove {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.fav-edit-grip {
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.fav-edit[data-dragging] .fav-edit-grip {
+  cursor: grabbing;
+}
+
+.fav-edit-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.fav-edit-name {
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.fav-edit-town {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.tiles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tile {
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 14px 6px;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  text-decoration: none;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  /* Cascades in only the first time this list shows (motion rule 3): see [data-cascade] below. */
+}
+
+.tiles[data-cascade] .tile {
+  animation: cascade-in var(--dur-normal) var(--ease-spring) backwards;
+}
+
+.tiles li:nth-child(1) .tile { animation-delay: 0ms; }
+.tiles li:nth-child(2) .tile { animation-delay: 70ms; }
+.tiles li:nth-child(3) .tile { animation-delay: 140ms; }
+.tiles li:nth-child(4) .tile { animation-delay: 210ms; }
+.tiles li:nth-child(n+5) .tile { animation-delay: 280ms; }
+
+.tile-badges {
+  display: flex;
+  gap: 4px;
+}
+
+.tile-add {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--muted);
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ---------- Search ---------- */
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search-row .search-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Our own clear button replaces the browser's (Firefox has none). */
+.search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* In-field ✕ = a plain grey ✕, no box (no white square).
+   The button keeps its 40 px (44 px with ::after) to tap, but the ✕ sits at its
+   right end, so it ends 14 px from the field's edge, like the text starts on the left. */
+.search-clear {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  position: relative;
+}
+
+.search-clear::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search-results section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.result-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.result {
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  font-size: 16px;
+  animation: cascade-in var(--dur-normal) var(--ease-out) backwards;
+}
+
+.result-list li:nth-child(1) .result { animation-delay: 0ms; }
+.result-list li:nth-child(2) .result { animation-delay: 50ms; }
+.result-list li:nth-child(3) .result { animation-delay: 100ms; }
+.result-list li:nth-child(4) .result { animation-delay: 150ms; }
+.result-list li:nth-child(5) .result { animation-delay: 200ms; }
+.result-list li:nth-child(n+6) .result { animation-delay: 250ms; }
+
+.result-list li:last-child .result {
+  border-bottom: 0;
+}
+
+/* Itinéraire's From / To results change with every letter: each new row replayed the cascade,
+   so the list faded out and back while typing (motion rule 3:
+   never animate a swap). They appear at once. */
+.route-results .result {
+  animation: none;
+}
+
+.result:disabled {
+  opacity: 1; /* readable; "Disponible bientôt" under the list says why it can't open */
+  cursor: default;
+}
+
+.result-icon {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.result-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.result-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.result-city {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.result-chevron {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.result-line {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Matched letters: bolder and underlined in the accent, no yellow highlighter. */
+mark.match {
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.search-empty {
+  padding: 8px 2px;
+}
+
+.search-empty p {
+  margin: 0 0 4px;
+}
+
+/* Live favourite card: name, town, ★, next departures. */
+.tile-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tile-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.tile-name {
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.tile-town {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.tile-star {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+/* Nearby cards: the distance sits where a favourite has its ★. */
+.tile-distance {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* The walk where the ★ was; under each time, when to leave. */
+.tile-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tile-when {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 4px 0;
+}
+
+.tile-leave {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.nearby-none {
+  margin: 0;
+}
+
+.tile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  min-width: 0;
+}
+
+.tile-row + .tile-row {
+  border-top: 1px solid var(--line);
+}
+
+/* Full names: wrap rather than "L'Ét…". */
+.tile-dest {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tile .wait {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.tile .wait[data-kind="now"] {
+  font-size: 14px;
+}
+
+/* A favourite M no longer lists (M4): not a link; "Retirer des favoris" under the text. */
+/* "Pas de mise à jour depuis 3 min · Réessayer" above a stop's departures (M2). */
+.stop-stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0 4px 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stop-stale .text-button {
+  font-size: 13px;
+}
+
+.tile-gone-remove {
+  align-self: flex-start;
+  margin: -6px 0 2px -4px;
+  font-size: 14px;
+}
+
+.tile-empty {
+  padding: 4px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* ---------- Stop departures ---------- */
+/* Buttons at the same height as a line's header (‹ ☆ were 3 px lower here: the taller title
+   block centred them). Same 2 px top room as `.line-head`. */
+.stop-head {
+  align-items: flex-start;
+  padding-top: 2px;
+}
+
+.star-button[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/* ---------- Motion B: cascade-in for rows ---------- */
+@keyframes cascade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* ---------- Motion B: minute roll ---------- */
+@keyframes roll-in {
+  from {
+    transform: translateY(0.5em);
+    opacity: 0;
+  }
+}
+
+.wait-min[data-rolling] {
+  animation: roll-in var(--dur-normal) var(--ease-out);
+}
+
+/* ---------- Motion B: ☆ burst ---------- */
+@keyframes star-burst {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+/* The star grows inside its circle: the button itself would be cut by the sheet's top edge. */
+.star-button[data-burst] svg {
+  animation: star-burst var(--dur-normal) var(--ease-out);
+}
+
+/* ---------- Motion B: toast drop-in ---------- */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.map-status:not([hidden]) {
+  animation: toast-in var(--dur-normal) var(--ease-spring) backwards;
+}
+
+/* ---------- Stop screen V6 plain (§1i) ---------- */
+.stop-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Groups dissolve into one flowing row: a long bus list wraps under the trams, not into a
+   separate indented block. Chrome keeps the list item role (checked by axe in e2e). */
+.stop-lines-group {
+  display: contents;
+}
+
+/* Thin divider between mode groups, drawn before the next group's icon. */
+.stop-lines-group + .stop-lines-group .stop-lines-mode::before {
+  content: "";
+  align-self: stretch;
+  width: 1px;
+  margin: 0 9px 0 4px;
+  background: var(--line);
+}
+
+.stop-lines-mode {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  color: var(--text);
+}
+
+.stop-rows {
+  list-style: none;
+  margin: -4px 0 0; /* rows sit 8 px under the lines header, as drawn */
+  padding: 0;
+}
+
+.stop-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 48px;
+  align-items: center;
+  column-gap: 10px;
+  min-height: 56px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  /* Cascades in only the first time this stop's list shows (motion rule 3). */
+}
+
+.stop-rows > li:last-child .stop-row {
+  border-bottom: 0;
+}
+
+.stop-rows[data-cascade] .stop-row {
+  animation: cascade-in var(--dur-normal) var(--ease-spring) backwards;
+}
+
+.stop-rows > li:nth-child(1) .stop-row { animation-delay: 0ms; }
+.stop-rows > li:nth-child(2) .stop-row { animation-delay: 70ms; }
+.stop-rows > li:nth-child(3) .stop-row { animation-delay: 140ms; }
+.stop-rows > li:nth-child(4) .stop-row { animation-delay: 210ms; }
+.stop-rows > li:nth-child(5) .stop-row { animation-delay: 280ms; }
+.stop-rows > li:nth-child(n+6) .stop-row { animation-delay: 350ms; }
+
+/* A row is a link to its line: no underline, highlight on press, ring drawn inside (the list
+   scrolls: an outside ring would be cut). */
+a.stop-row {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.stop-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Full names: wrap onto a second line rather than "L'Ét…". */
+.stop-row-dest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.stop-row-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stop-row-town {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+
+.stop-row-next {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.stop-row .wait {
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.stop-row .wait[data-kind="now"] {
+  font-size: 14px;
+}
+
+/* The following departure, behind a short divider. */
+.stop-row-then {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+  border-left: 1px solid var(--line);
+}
+
+.stop-row-then .wait {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.stop-row-then .wait[data-kind="now"] {
+  font-size: 11px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.crowd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.crowd .on {
+  fill: var(--text);
+}
+
+.crowd .off {
+  fill: var(--line);
+}
+
+.wait {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wait:not([data-realtime]) {
+  color: var(--muted);
+}
+
+.wait[data-kind="now"] {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+
+/* The prime is decoration (alt text ""), the hidden " min" is what gets read and copied. */
+.wait-min::after {
+  content: "′" / "";
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+.stop-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.text-button {
+  min-height: var(--touch);
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* A stop opened from a line: the way back to every line, under its departures (Q1). */
+.stop-all-lines {
+  display: block;
+  margin: 8px auto 0;
+}
+
+/* ---------- Generic screens ---------- */
+.screen {
+  padding: 20px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.screen-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--touch);
+}
+
+/* Every tab's title: same as Horaires and Réglages (800). Compte had the old 600. */
+.screen-header h1 {
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.icon-button {
+  width: var(--touch);
+  height: var(--touch);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* Large screen title (Titres, Itinéraire, Horaires), as on the canvas. */
+/* Empty state for a screen that isn't built yet. */
+.empty-card {
+  padding: 28px 22px 22px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.empty-card h2 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.empty-card p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.empty-illustration {
+  min-height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-illustration > svg {
+  width: 72px;
+  height: 72px;
+  padding: 16px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.empty-card .empty-soon {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.empty-card .empty-note-small {
+  font-size: 13px;
+}
+
+.primary-button {
+  width: 100%;
+  height: 52px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Not working yet: plainly disabled, explained by "Disponible bientôt" under it. */
+.primary-button:disabled {
+  background: var(--accent-soft);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* Two stacked cards; the front one carries the tram A/B/C colours. */
+.ticket-illus {
+  position: relative;
+  display: block;
+  width: 132px;
+  height: 92px;
+}
+
+.ticket-back,
+.ticket-front {
+  position: absolute;
+  left: 10px;
+  width: 112px;
+  height: 70px;
+  border-radius: 14px;
+}
+
+.ticket-back {
+  top: 14px;
+  background: var(--accent-soft);
+  transform: rotate(-8deg);
+}
+
+.ticket-front {
+  top: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--accent);
+  transform: rotate(4deg);
+}
+
+.ticket-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.ticket-dots span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.ticket-dots span:nth-child(1) {
+  background: var(--illus-tram-a);
+}
+
+.ticket-dots span:nth-child(2) {
+  background: var(--illus-tram-b);
+}
+
+.ticket-dots span:nth-child(3) {
+  background: var(--illus-tram-c);
+}
+
+.ticket-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--muted);
+  opacity: 0.6;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.list-row-label {
+  flex: 1;
+}
+
+.list-row svg:last-child {
+  color: var(--muted);
+}
+
+/* ---------- Settings ---------- */
+.settings {
+  gap: 22px;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* The sheets' ‹ (rounded square); white here, the page behind is snow. */
+.settings-header .icon-button {
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.settings-header h1 {
+  font-family: var(--display);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-section-title {
+  margin: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.settings-note {
+  margin: 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.settings .list-row-title {
+  font-weight: 500;
+}
+
+.settings .list-row-trailing svg {
+  color: var(--text);
+}
+
+.settings .list-row-trailing svg:only-child,
+.settings a .list-row-trailing svg {
+  color: var(--muted);
+}
+
+/* Short text pages (Confidentialité, Sources des données). */
+.info-card {
+  margin: 0;
+  padding: 16px 16px 16px 34px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  line-height: 1.45;
+}
+
+div.info-card {
+  padding-left: 16px;
+  gap: 4px;
+}
+
+.info-card h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.info-card h2:not(:first-child) {
+  margin-top: 12px;
+}
+
+.info-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---------- Wide screens (tablet, unfolded phone, phone sideways, computer) ---------- */
+/* The map fills the window, screens open in a panel on the left.
+   Same width as DESKTOP_QUERY in src/hooks/useIsDesktop.ts. */
+@media (min-width: 700px) {
+  .app.app-desktop {
+    /* 400 px on a computer; narrower on a 700–800 px tablet so the map keeps room. */
+    --panel-w: min(400px, 52vw);
+    /* Height of the map credits ⓘ (24 px) + 8 px between it and the panel. */
+    --credits-room: 32px;
+    background: var(--map-land);
+  }
+
+  .desktop-map {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* Réglages above layers + locate at the top right. */
+  .desktop-map .map-side {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .desktop-map .map-side .map-settings,
+  .desktop-map .map-side .map-buttons {
+    position: static;
+  }
+
+  /* + / − alone in the bottom right corner. */
+  .desktop-map .map-zoom {
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+  }
+
+  /* Map credits ⓘ: the window's bottom left corner, under the panel, which stops above it
+     (was just right of the panel). Unfolds to the right (phone rules). */
+  .desktop-map .maplibregl-ctrl-bottom-right {
+    left: 16px;
+    bottom: 0;
+  }
+
+  .desktop-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+    margin: 0 0 16px;
+  }
+
+  /* Centred over the visible map, right of the panel. */
+  .desktop-map .map-status {
+    top: 16px;
+    left: calc(50% + var(--panel-w) / 2 + 16px);
+    max-width: calc(100% - var(--panel-w) - 192px);
+  }
+
+  .desktop-panel {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 10;
+    width: var(--panel-w);
+    /* Room under it for the map credits ⓘ (D1): 16 px edge + the ⓘ + 8 px. */
+    max-height: calc(100% - 32px - var(--credits-room));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+    border-radius: var(--radius-sheet);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .desktop-panel .app-main {
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+
+  /* Tabs: one row at the top of the panel, icon next to the label. */
+  .desktop-panel .tabbar {
+    order: -1;
+    gap: 4px;
+    padding: 8px;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .desktop-panel .tab {
+    flex-direction: row;
+    justify-content: center;
+    gap: 7px;
+    padding: 0;
+    font-size: 14px;
+  }
+
+  .desktop-panel .tab-pill {
+    padding: 0;
+    background: none !important;
+  }
+
+  .desktop-panel .tab svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .desktop-panel .tab[aria-current="page"] {
+    background: var(--accent-soft);
+  }
+
+  /* Home and stop content sit on white, like the phone sheet. */
+  .panel-body {
+    padding: 16px;
+    background: var(--surface);
+  }
+
+  /* A card next to its button, the map stays visible. */
+  .modal-backdrop {
+    background: transparent;
+  }
+
+  .modal-panel {
+    top: 16px;
+    right: 76px;
+    bottom: auto;
+    left: auto;
+    width: 360px;
+    max-height: calc(100% - 32px);
+    padding: 14px 14px 16px;
+    border-radius: 18px;
+    box-shadow: var(--shadow-panel);
+    animation: pop-in var(--dur-quick) var(--ease-out) backwards;
+  }
+
+  .modal-grab,
+  .modal-panel::after {
+    display: none;
+  }
+
+  .modal-title {
+    font-size: 18px;
+  }
+
+  .modal-head {
+    padding-bottom: 12px;
+  }
+
+  .modal-sheet.closing .modal-panel {
+    transform: none;
+    opacity: 0;
+    transition: opacity var(--dur-quick) var(--ease-out);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+/* ---------- Disruptions (Névé part 4, §1i) ---------- */
+/* ⚠ on a badge's corner. The sheet body has 4 px top room; the mark sticks out 6 px up and
+   right, so rows keep it inside their own padding (no clipping, see ui.md). */
+.alert-mark {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-right: 6px; /* the ⚠ sticks out 6 px: keep it off the next badge */
+}
+
+/* On the logo's corner, like M's app (13 → 15 px "a little bigger" the same
+   day): overlapping the corner, not the text (at -6/-7 it covered the top of C1's "1"). */
+.alert-mark-icon {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  width: 15px;
+  height: 15px;
+}
+
+/* Small logos (24–26 px: a stop's lines, trip cards): their text fills more of the logo, so the
+   ⚠ sits 2 px further out (it touched C1's "1"). */
+.stop-lines .alert-mark-icon,
+.trip-legs .alert-mark-icon {
+  top: -9px;
+  right: -8px;
+}
+
+.alert-mark-icon path:first-child,
+.warn-icon path:first-child {
+  fill: var(--warn);
+  stroke: var(--surface);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.warn-icon path:first-child {
+  stroke: none;
+}
+
+.alert-mark-bang,
+.warn-icon-bang {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.warn-icon {
+  flex-shrink: 0;
+}
+
+.alerts-more {
+  align-self: flex-start;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.stop-alerts {
+  display: flex;
+  flex-direction: column;
+}
+
+.stop-alerts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.alert {
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  color: var(--text);
+}
+
+.alert summary {
+  min-height: var(--touch);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-md);
+}
+
+.alert summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Inset ring: the list sits right under the lines header, inside the scrolling sheet. */
+.alert summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.alert-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.alert-title::first-letter {
+  text-transform: uppercase;
+}
+
+.alert-chevron {
+  display: inline-flex;
+  color: var(--muted);
+  transform: rotate(90deg);
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+
+.alert[open] .alert-chevron {
+  transform: rotate(-90deg);
+}
+
+.alert-body {
+  padding: 0 12px 12px 40px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.alert-body p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.alert-when {
+  margin-bottom: 4px !important;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.home-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--warn-soft);
+  color: var(--text);
+  text-decoration: none;
+  animation: toast-in-place var(--dur-normal) var(--ease-spring) backwards;
+}
+
+.home-alert > svg:last-child {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.home-alert-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.home-alert-title {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.home-alert-title::first-letter {
+  text-transform: uppercase;
+}
+
+.home-alert-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.home-alert-sub > :first-child {
+  margin-left: 4px;
+}
+
+@keyframes toast-in-place {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- Line screen (Névé part 5) ---------- */
+.line-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Measured at 390 px: "Ligne C3" needs 91 px; tighter gaps + slimmer pill give the title room. */
+.line-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px; /* with the sheet's 4 px: room for the ‹ focus ring and press (ui.md) */
+}
+
+/* Phone sheet: the line's header stays pinned while its stops scroll.
+   It covers the sheet's 4 px top padding too, so rows never show above it. */
+/* Pinned at the top of a phone sheet while its content scrolls (`data-sheet-sticky`): a line's
+   header, a stop's or place's name row, a trip's header, follow mode's instruction, the search
+   fields. */
+.sheet-body [data-sheet-sticky] {
+  /* To the sheet's edges: the highlighted row reaches past the content's side padding. */
+  margin-inline: -16px;
+  padding-inline: 16px;
+  position: sticky;
+  /* 1 px past the edge: no seam above it on any screen (rows showed through a gap on iPhone). */
+  top: -1px;
+  z-index: 2;
+  margin-top: 0;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  margin-bottom: -6px;
+  background: var(--surface);
+}
+
+/* With a pinned header the sheet has no top padding: nothing can scroll between the two. */
+.sheet-body:has([data-sheet-sticky]) {
+  padding-top: 0;
+}
+
+/* Header + the line's disruptions, pinned together; the header inside is plain. */
+.line-top {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sheet-body .line-top {
+  padding-bottom: 8px;
+  margin-bottom: -8px;
+}
+
+.sheet-body [data-sheet-sticky] [data-sheet-sticky] {
+  position: static;
+  margin: 0;
+  padding: 2px 0 0;
+  margin-inline: 0;
+  background: none;
+}
+
+.line-head .icon-button {
+  border-radius: var(--radius-md);
+}
+
+.line-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.line-title h2 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.line-title p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.soft-pill {
+  min-height: var(--touch);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.line-head .star-button {
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* The long rail in the line's colour, one dot per stop; your stop highlighted. */
+.rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rail-link {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.rail-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.rail-dot {
+  position: relative;
+  width: 18px;
+  align-self: stretch;
+}
+
+.rail-dot::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--line-colour);
+}
+
+/* The rail starts at the first dot and ends at the last. */
+.rail-stop:first-child .rail-dot::before {
+  top: 50%;
+}
+
+.rail-stop:last-child .rail-dot::before {
+  bottom: 50%;
+}
+
+/* The rail starts at your stop, continuing from above (the stops before it behind "N arrêts avant"). */
+.rail-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--line-colour);
+}
+
+.rail-name {
+  padding: 6px 0;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.rail-next {
+  text-align: right;
+}
+
+/* The last departure alone: over both time columns, at the row's right edge. */
+.rail-next[data-single] {
+  grid-column: 3 / -1;
+}
+
+.rail .wait {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rail .wait[data-kind="now"] {
+  font-size: 12px;
+}
+
+.rail-none {
+  color: var(--muted);
+}
+
+.rail-then {
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rail-then[data-divider] {
+  border-left: 1.5px solid var(--line);
+}
+
+.rail-then .wait {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rail-then .wait[data-kind="now"] {
+  font-size: 10px;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.rail-stop[data-here] .rail-link {
+  min-height: 50px;
+  /* 10 px of grey each side: wider by 20 px, or the times sat 20 px left of every other row's
+    . */
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 0 10px;
+  background: var(--accent-soft);
+}
+
+.rail-stop[data-here] .rail-name {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rail-stop[data-here] .rail-next .wait {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.rail-stop[data-here] .rail-dot::after {
+  left: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  background: var(--line-colour);
+  box-shadow: 0 0 0 3px var(--surface);
+}
+
+/* ---------- Horaires: pick a line ---------- */
+
+/* Fiche horaire, inside the line's sheet: fields and table on snow, like the search field. */
+.timetable {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.timetable .when-date,
+.timetable .when-hour,
+.timetable .table-card {
+  background: var(--bg);
+}
+
+/* "Direction L'Étoile ⇅": one compact row, a tap swaps. */
+.direction-switch {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 6px 12px 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.direction-switch-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.direction-switch svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+button.soft-pill {
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.schedule-search {
+  background: var(--surface);
+}
+
+/* The list in the phone's sheet over the map: the sheet gives the side padding,
+   and fields and rows take the grey of the home sheet's (white on white otherwise). */
+.sheet .screen.schedule {
+  padding: 0 0 8px;
+}
+
+.sheet .schedule-search,
+.sheet .line-row {
+  background: var(--bg);
+}
+
+.schedule section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.line-rows,
+.badge-grid,
+.day-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.line-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.line-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.line-row > svg:last-child {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.line-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.badge-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The ⚠'s spacing is for badges side by side in a stop's lines; in the Horaires grid and rows
+   it made a disrupted line's gap 8 px wider than the others. */
+.badge-grid .alert-mark,
+.line-row .alert-mark {
+  margin-right: 0;
+}
+
+.badge-link {
+  display: inline-flex;
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Horaires: timetable ---------- */
+.when {
+  display: flex;
+  gap: 10px;
+}
+
+.when-date,
+.when-hour {
+  height: 50px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.when-date {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: left;
+}
+
+.when-date > svg:first-child,
+.when-hour-value > svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.when-date > svg:nth-of-type(2) {
+  color: var(--muted);
+  transform: rotate(90deg);
+}
+
+.when-text {
+  flex: 1;
+  white-space: nowrap;
+}
+
+/* ‹ hour › in one field (P2). No overflow clipping: presses and rings stay whole. */
+.when-hour {
+  flex: 0 0 156px;
+  display: flex;
+  align-items: center;
+}
+
+.when-hour button:first-child {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+}
+
+.when-hour button:last-child {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.when-hour button {
+  height: 50px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.when-hour button:first-child,
+.when-hour button:last-child {
+  width: 44px;
+}
+
+.when-hour button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+
+.when-hour-value {
+  flex: 1;
+  gap: 6px;
+  color: var(--text) !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.when-hour button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.when-hour button:active:not(:disabled) {
+  background: var(--pressed);
+}
+
+.table-card {
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 2px 12px;
+}
+
+/* Swiped sideways to page (S1): the browser keeps vertical scrolling, we get the sideways move. */
+.timetable .table-card {
+  touch-action: pan-y;
+}
+
+.table-card[aria-busy="true"] {
+  opacity: 0.6;
+  transition: opacity var(--dur-quick) var(--ease-out);
+}
+
+/* 8 px wider than the card's text each side, so the chosen stop's grey can reach past the text
+   with round ends, like the stops'; the first and last cells pad it back,
+   so text and dividers stay where they were. Dividers are drawn on the cells, inset 8 px. */
+.times-table {
+  width: calc(100% + 16px);
+  margin: 0 -8px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.times-table tr + tr > * {
+  background: linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat;
+}
+
+.times-table tr + tr > :first-child {
+  background-position: 8px 0;
+  background-size: calc(100% - 8px) 1px;
+}
+
+.times-table tr + tr > :last-child {
+  background-size: calc(100% - 8px) 1px;
+}
+
+.times-table th[scope="row"] {
+  padding: 8px 6px 8px 8px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* A row takes a tap: its stop becomes the line's stop. */
+.times-table tbody tr {
+  cursor: pointer;
+}
+
+.times-stop {
+  all: unset;
+  display: block;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.times-stop:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Times take what they need; the stop name gets the rest (fewer wrapped names). */
+.times-table td {
+  width: 1%;
+  padding: 8px 0 8px 14px;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* No divider touches the grey: none on the chosen row, none on the row under it. */
+.times-table tr[data-here] > *,
+.times-table tr[data-here] + tr > * {
+  background: none;
+}
+
+.times-table tr[data-here] > * {
+  background: var(--accent-soft);
+}
+
+.times-table tr[data-here] > :first-child {
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.times-table tr[data-here] > :last-child {
+  padding-right: 8px;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+.times-table td:last-child {
+  padding-right: 8px;
+}
+
+.times-table tr[data-here] th,
+.times-table tr[data-here] td {
+  font-weight: 800;
+  color: var(--text);
+}
+
+
+/* ---------- Date and hour sheets ---------- */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.calendar-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.calendar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.calendar-title::first-letter {
+  text-transform: uppercase;
+}
+
+.calendar-nav {
+  width: var(--touch);
+  height: var(--touch);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--accent);
+}
+
+.calendar-nav:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.calendar-wd {
+  padding-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.calendar-day {
+  position: relative;
+  height: var(--touch);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day[aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.calendar-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.calendar-day[aria-pressed="true"]::after {
+  background: var(--accent-contrast);
+}
+
+.calendar-day:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+}
+
+.wheel-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Two snapping columns over a soft band that marks the chosen row. */
+.wheel {
+  position: relative;
+  height: 200px;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wheel-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 80px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.wheel-col {
+  position: relative;
+  width: 84px;
+  height: 200px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-sm);
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+
+.wheel-col::-webkit-scrollbar {
+  display: none;
+}
+
+/* The mask would hide an outline: the ring is the band's colour turning to the accent. */
+.wheel-col:focus-visible {
+  outline: none;
+}
+
+.wheel:has(.wheel-col:focus-visible) .wheel-band {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.wheel-pad {
+  height: 80px;
+}
+
+.wheel-item {
+  height: 40px;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.wheel-item[data-on] {
+  color: var(--text);
+}
+
+.wheel-colon {
+  align-self: center;
+  position: relative;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* Direction change: ⇅ turns with the flipping list (useFlip). */
+.direction-switch-icon,
+.route-swap-icon {
+  transition: transform var(--dur-sheet) var(--ease-spring);
+}
+
+.route-swap-icon {
+  display: inline-flex;
+}
+
+.rail,
+.timetable .table-card,
+.direction-switch {
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+
+
+/* The whole direction has nothing left: say it once at the top, with when it starts again. */
+.line-ended {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.line-ended > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.line-ended > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.line-ended .muted {
+  font-size: 13px;
+}
+
+/* ---------- Itinéraire ---------- */
+.route-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* From / To: a dot and a pin joined by dots on the left, ⇅ beside the fields. */
+.route-ends {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.route-ends-rail {
+  width: 15px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+}
+
+.route-ends-from {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.route-ends-dots {
+  width: 2px;
+  height: 30px;
+  background-image: linear-gradient(var(--muted) 40%, transparent 0);
+  background-size: 2px 6px;
+}
+
+.route-fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.route-field {
+  height: 48px;
+}
+
+/* The accent colour and the locate icon, like the map's button. */
+.route-field[data-me] {
+  color: var(--accent);
+}
+
+.route-field[data-me] input {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.route-swap {
+  border-radius: var(--radius-md);
+}
+
+.route-swap:disabled {
+  color: var(--muted);
+}
+
+/* When and how: the timetable's date and hour buttons on one row, then bike. */
+.route-options {
+  display: flex;
+  flex-direction: column;
+}
+
+.route-when {
+  gap: 8px;
+}
+
+.route-when .when-date {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: var(--surface-2);
+}
+
+.route-hour .when-text {
+  white-space: nowrap;
+}
+
+/* In the hour picker (Itinéraire only): one row "Départ | Arrivée" + "Maintenant", then the
+   wheel. Compact (44 px, the touch size), not the 64 px icon tabs of Réglages. */
+.wheel-kind {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.wheel-kind .segmented {
+  flex: 1;
+  padding: 3px;
+}
+
+.wheel-kind .segment {
+  min-height: 38px;
+  font-size: 14px;
+}
+
+.wheel-now {
+  min-height: var(--touch);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wheel-now[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.route-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.route-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.route-me {
+  color: var(--accent);
+}
+
+.route-note {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+/* "Y aller" in a stop's header: shortcut to Itinéraire with the stop as destination. */
+
+/* A long chosen name ends with "…" rather than a cut word. */
+.route-field input {
+  text-overflow: ellipsis;
+}
+
+/* Trip cards (no subtitle under a card). */
+.trip-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trip-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Inset ring: nothing outside the card for the sheet to cut. */
+.trip-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.trip-times {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-duration {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.trip-unit {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.trip-legs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trip-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.trip-sep {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.trip-walk-note {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* "Départ de Gares à 12:14" under the logos (audit L1). */
+.trip-board {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.trip-warn {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.trip-warn .warn-icon {
+  flex-shrink: 0;
+}
+
+/* ---------- A trip, step by step ---------- */
+.trip-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trip-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  row-gap: 4px;
+}
+
+.trip-detail-head .icon-button {
+  border-radius: var(--radius-md);
+}
+
+/* 🗺 at the end of the legs strip (T3): lowers the sheet onto the route. */
+.trip-detail-head p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Trip header: "20 min", grey "5,2 km · 11:53", accent "Partez dans 4 min ●". */
+.trip-detail-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.trip-detail-head .trip-detail-meta {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Its own row under back / title / Démarrer: full width, never wraps. */
+.trip-detail-head .trip-detail-status {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.trip-detail-head .trip-detail-status[data-warn] {
+  gap: 5px;
+  color: var(--warn);
+}
+
+/* Démarrer = the app's primary button, beside the header (as wide as its text) at every height. */
+.trip-start {
+  margin-top: 0;
+  width: auto;
+  flex-shrink: 0;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* "Ou 🚲 21 min à vélo  🚶 57 min à pied" (decision 2A). */
+.trip-others {
+  margin: -6px 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.trip-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.trip-detail-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  column-gap: 12px;
+  padding-bottom: 16px;
+}
+
+.step-mark {
+  position: relative;
+  width: 20px;
+}
+
+/* From this dot's centre to the next one's (16 px row gap + 10 px half dot): the dots, drawn
+   after, cover both ends, so the line always touches them. */
+.step-rail {
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  bottom: -26px;
+  width: 4px;
+  background: var(--step-color, var(--muted));
+}
+
+.step-rail[data-walk] {
+  background: linear-gradient(var(--muted) 45%, transparent 0) 0 0 / 4px 9px;
+}
+
+.step-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 4px var(--step-color, var(--accent));
+}
+
+/* The walker sits in the middle of its row, on a patch of the sheet's colour so the dotted
+   rail breaks around it. */
+.step-walk {
+  position: absolute;
+  left: -2px;
+  top: 50%;
+  margin-top: -14px;
+  width: 24px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.step-pin {
+  position: absolute;
+  left: -1px;
+  top: -2px;
+  color: var(--accent);
+}
+
+.step-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.step[data-middle] .step-text {
+  padding: 4px 0;
+}
+
+.step-title {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 20px;
+}
+
+/* ○ (B) Victor Hugo: the logo's centre on the dot's (26 px logo, 20 px dot), a long stop name
+   wraps beside it. */
+.step-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.step-line > :first-child {
+  flex: none;
+  margin-top: -3px;
+}
+
+.step-detail {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.step-time {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.step .stop-alerts {
+  margin-top: 4px;
+}
+
+.step-rail[data-bike] {
+  background: var(--accent);
+}
+
+/* Changing line at the same stop: a wait, so no line's colour; thin and grey. */
+.step-rail[data-wait] {
+  left: 9px;
+  width: 2px;
+  background: var(--muted);
+}
+
+/* "3 arrêts · 6 min ⌄": unfolds the stops passed (I2). Same turn as a disruption's chevron. */
+.step-via-toggle {
+  align-self: flex-start;
+  min-height: var(--touch);
+  margin: -12px 0 -12px -4px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.step-via-toggle svg {
+  transform: rotate(90deg);
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+
+.step-via-toggle[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
+/* Each stop passed: a small dot on the line's rail (rail centre = 10 px into the 20 px mark
+   column; text starts 32 px after the mark: 20 + 12 gap). */
+.step-via {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.step-via li {
+  position: relative;
+  line-height: 18px;
+}
+
+.step-via li::before {
+  content: "";
+  position: absolute;
+  left: -27px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 3px var(--step-color);
+}
+
+/* A stop's lines under its name in results. */
+.stop-line-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+/* Loading: the height of one row of 20 px logos, empty. */
+.stop-line-badges[data-loading] {
+  height: 20px;
+}
+
+.stop-line-more {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- service pins' tiles and cards ---------- */
+.poi-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 30%;
+}
+
+.stop-head .poi-tile {
+  margin-top: 2px;
+}
+
+.poi-lead {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+}
+
+.poi-lead .live-dot {
+  align-self: center;
+}
+
+.poi-lead-col {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.poi-big {
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.poi-mid {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.poi-lead-label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.poi-lead-note {
+  margin-left: auto;
+  font-size: 13px;
+}
+
+.poi-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.poi-chips li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.poi-facts {
+  margin: 0;
+}
+
+/* "Arrêts à proximité", each stop with its lines and the walk there. */
+.poi-near {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.poi-near ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.poi-near-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.poi-near li:last-child .poi-near-row {
+  border-bottom: 0;
+}
+
+.poi-near-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.poi-near-row .stop-line-badges {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.poi-near-row .tile-walk {
+  flex-shrink: 0;
+}
+
+.poi-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.poi-facts > div:last-child {
+  border-bottom: 0;
+}
+
+.poi-facts dt {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.poi-facts dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.poi-facts a {
+  color: var(--accent);
+}
+
+.poi-hours {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.poi-hours th,
+.poi-hours td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 500;
+}
+
+.poi-hours td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.poi-hours tr[aria-current="date"] th,
+.poi-hours tr[aria-current="date"] td {
+  font-weight: 800;
+  color: var(--accent);
+}
+
+/* ---------- Cards: Citiz cars, links that leave the app, webcam video ---------- */
+.poi-cars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poi-cars li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.poi-cars li:last-child {
+  border-bottom: 0;
+}
+
+.poi-car-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+}
+
+.poi-car-name .muted {
+  font-size: 13px;
+}
+
+/* Same chip as the plug types; a booked car reads quieter (still AA: text colour unchanged). */
+.poi-car-state {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--line);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.poi-cars li[data-state="free"] .poi-car-state {
+  background: var(--accent-soft);
+}
+
+.poi-cars li:not([data-state="free"]) .poi-car-name strong {
+  font-weight: 600;
+}
+
+/* A link drawn as the main button (same as Titres' Valider): text + the ↗ glyph. */
+a.poi-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 0;
+  text-decoration: none;
+}
+
+.poi-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+/* Before the tap: nothing loaded (1.3 MB), a big ▶ and the video's time. */
+.poi-video-play {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.poi-note {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* "Lignes" / "Services" in the "Sur la carte" sheet: room above each group's title. */
+.modal-sheet .list-group + .settings-section-title {
+  margin-top: 14px;
+}
+
+/* …and a smaller gap between that title and its own list. */
+.modal-sheet .settings-section-title {
+  margin-bottom: 6px;
+}
+
+/* "Y aller" in a sheet header (stops and service cards). */
+.stop-head .go-button {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* DEV ONLY panel on Titres: raw pmgback answers. Never in a build. */
+.dev-pmg {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--muted);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dev-pmg pre {
+  max-height: 50vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 12px;
+}
+
+/* ---------- Titres ---------- */
+.ticket-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Cards cascade in only the first time Mes titres shows (motion rule 3, `useFirstShow`). */
+.ticket-list[data-cascade] .ticket-card {
+  animation: cascade-in var(--dur-normal) var(--ease-spring) backwards;
+}
+
+.ticket-list > li:nth-child(2) .ticket-card { animation-delay: 70ms; }
+.ticket-list > li:nth-child(3) .ticket-card { animation-delay: 140ms; }
+.ticket-list > li:nth-child(n+4) .ticket-card { animation-delay: 210ms; }
+
+.ticket-card {
+  position: relative;
+  isolation: isolate;
+  padding: 18px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The whole card opens the ticket: pressed like a trip card ("Pressing a row of a scrolling
+   list": grey layer after the hold, no squash). Only a press on the card itself, not on
+   Valider / Contrôle, which squash on their own. */
+.ticket-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--pressed);
+  opacity: 0;
+  transition: opacity var(--dur-quick) var(--ease-out);
+  pointer-events: none;
+}
+
+.ticket-card:has(.ticket-link:active)::before {
+  opacity: 1;
+  transition: opacity var(--dur-quick) var(--ease-out) var(--dur-hold);
+}
+
+.ticket-card[data-status="expired"] .ticket-title h3,
+.ticket-card[data-status="expired"] .ticket-row-value {
+  color: var(--muted);
+}
+
+.ticket-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ticket-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ticket-title h3 {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* The title's link covers the whole card (one tap target); the buttons sit above it. */
+.ticket-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ticket-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.ticket-link:focus-visible {
+  outline: none;
+}
+
+.ticket-link:focus-visible::after {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.ticket-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ticket-status {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.ticket-status[data-status="riding"] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ticket-status[data-status="expired"] {
+  background: var(--line);
+  color: var(--muted);
+}
+
+.ticket-validity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.ticket-row-label {
+  color: var(--muted);
+}
+
+.ticket-row-value {
+  font-weight: 800;
+  text-align: right;
+}
+
+.ticket-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: clip;
+}
+
+.ticket-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.ticket-last {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.ticket-line-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.ticket-ride-line {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ticket-actions-wrap {
+  position: relative; /* above the card's link */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ticket-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ticket-actions[data-stacked] {
+  flex-direction: column;
+}
+
+.ticket-actions[data-stacked] .primary-button {
+  flex: none;
+}
+
+.ticket-actions .primary-button {
+  flex: 1;
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.primary-button.soft:not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.ticket-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.ticket-logout {
+  align-self: center;
+}
+
+/* A trip in progress: the teal card on top of the ticket. */
+.ticket-ride {
+  padding: 20px;
+  border-radius: var(--radius-sheet);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ticket-ride-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ticket-ride-head h2 {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ticket-ride-left {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ticket-ride-min {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-ride-times {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ticket-facts {
+  margin: 0;
+}
+
+.ticket-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticket-facts > div:last-child {
+  border-bottom: 0;
+}
+
+.ticket-facts dt {
+  color: var(--muted);
+}
+
+.ticket-facts dd {
+  margin: 0;
+  font-weight: 800;
+  text-align: right;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Air quality ---------- */
+/* Home row: same card as a favourite tile, one line, a chevron to its sheet. */
+.air-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.air-row > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* Atmo's own colour for the level; its text dark or white, whichever reads (lib/air textOn). */
+.air-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.air-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+}
+
+.air-row-text .muted {
+  font-size: 13px;
+}
+
+/* The air sheet. */
+.air-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.air-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The sheet's grey titles already have their own spacing rule; here the section's gap does it. */
+.air-sheet .settings-section-title {
+  margin-bottom: 0;
+}
+
+.air-source {
+  margin: 0 4px;
+}
+
+.air-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 8px;
+}
+
+/* Three equal days (the first one was twice as big). */
+.air-days li {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.air-day-name {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.air-days strong {
+  font-size: 17px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.air-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px 2px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.air-comment {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.air-comment[data-folded] {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.air-more {
+  align-self: flex-start;
+  min-height: var(--touch);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.air-list .air-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.air-item-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- Compte ---------- */
+
+/* Leading 36 px soft tile of an account row (icon in the accent colour). */
+.account-tile,
+.account-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.account-avatar {
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.account-avatar.large {
+  width: 52px;
+  height: 52px;
+  font-size: 18px;
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+}
+
+.account-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.account-name {
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.account-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* "Validée", "Non vérifié", "Annulée". */
+.account-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* Text colour, not --warn: --warn on --warn-soft is 4.44:1 (fails AA); same as the alerts. */
+.account-chip[data-tone="warn"] {
+  background: var(--warn-soft);
+  color: var(--text);
+}
+
+.account-chip[data-tone="plain"] {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.account-extras {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.account-extra-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* A proof to send (opens its sheet) and a low-income fare (M's site). */
+.account-extra-todo,
+.account-extra-site {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+}
+
+.account-extra-todo {
+  color: var(--accent);
+}
+
+.account-extra-site {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.account-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.account-section-aside {
+  margin: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.account-price {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-price[data-off] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* "Modifier mon compte sur le site M ↗": centred link, 44 px tall. */
+.account-external {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--touch);
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.account-disclosure svg {
+  transform: rotate(90deg);
+  transition: transform var(--dur-quick) var(--ease-out);
+}
+
+.account-disclosure[data-open] svg {
+  transform: rotate(-90deg);
+}
+
+/* One purchase (`/titres/achats/:id`): amount in the top card, payment line under the tickets. */
+.account-tile.large {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+}
+
+.account-amount {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-amount[data-off] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.account-card .account-chip {
+  margin-left: auto;
+}
+
+.account-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-payline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--touch);
+  padding: 10px 16px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-ref {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.account-copied {
+  /* inline-flex: a plain inline span ignores the transform of its drop-in. */
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 700;
+  /* Drops in like the home disruption alert. */
+  animation: toast-in-place var(--dur-normal) var(--ease-spring) backwards;
+}
+
+/* The partner logo M sends (a PNG inside the answer), or an empty frame when there is none. */
+.service-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: var(--logo-bg);
+}
+
+.service-logo.empty {
+  display: block;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+}
+
+/* ---------- Changing the account ---------- */
+/* An empty value on Profil: "Ajouter" in the accent. */
+.account-add {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* "Enregistrée ✓" for 2 s on the row just saved (same look as "Copiée"). */
+.account-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Room for the fields' focus ring inside the scrolling sheet body. */
+  padding: 2px 2px 4px;
+}
+
+.edit-form .primary-button {
+  margin-top: 0;
+}
+
+.edit-row {
+  display: flex;
+  gap: 12px;
+}
+
+.edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.edit-field[data-wide] {
+  flex: 1;
+}
+
+.edit-row .edit-field:not([data-wide]) {
+  flex: 0 0 96px;
+}
+
+.edit-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* White on the grey sheet, a hairline around; the ring drawn inside (nothing to cut). */
+.edit-field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 17px; /* ≥ 16px: no iOS zoom on focus */
+  font-weight: 600;
+  outline: 0;
+}
+
+.edit-field input::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 1;
+}
+
+.edit-field input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.edit-field input[aria-invalid="true"] {
+  outline: 2px solid var(--warn);
+  outline-offset: -2px;
+}
+
+.edit-field input[data-spaced] {
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+
+.edit-hint,
+.edit-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.edit-text {
+  font-size: 14px;
+}
+
+.edit-text strong {
+  color: var(--text);
+}
+
+/* Messages and the "Retirer … ?" question drop in like the home disruption alert. */
+.edit-error,
+.edit-confirm {
+  animation: toast-in-place var(--dur-normal) var(--ease-spring) backwards;
+}
+
+/* Phone: number ⇄ code swap fades in, like a sheet's backdrop (not on the sheet's first show). */
+.edit-form[data-swapped] {
+  animation: fade-in var(--dur-normal) var(--ease-out) both;
+}
+
+.edit-error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--warn);
+}
+
+/* Secondary actions under the main button: plain words, 44 px tall. */
+.edit-quiet {
+  align-self: center;
+  min-height: var(--touch);
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.edit-quiet[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.edit-quiet:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* Proof photos : a dashed tile opens the phone's picker; a
+   filled one shows the photo, ✓ and ✕. */
+.scan-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.scan-group-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scan-optional {
+  font-weight: 500;
+}
+
+.scan-pair {
+  display: flex;
+  gap: 12px;
+}
+
+.scan-tile {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 124px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px dashed var(--muted);
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.scan-tile[data-wide] {
+  flex: none;
+  height: 88px;
+}
+
+.scan-tile[data-filled] {
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: default;
+}
+
+.scan-tile[data-wide][data-filled] {
+  height: 124px;
+}
+
+/* The file field is the tile itself (a label): hidden, its focus ring drawn on the tile, inside. */
+.scan-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.scan-tile:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.scan-tile[data-reading] {
+  cursor: progress;
+}
+
+.scan-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.scan-name svg {
+  color: var(--accent);
+}
+
+.scan-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.scan-preview {
+  max-width: calc(100% - 64px);
+  height: 60px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.scan-pdf {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+/* ✕ in the corner: a 44 px target, a 28 px round mark. */
+.scan-remove {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: var(--touch);
+  height: var(--touch);
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scan-remove > span {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Student proof: M's consent sentence next to a switch, in a white card. */
+.edit-consent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.edit-form .account-external {
+  align-self: flex-start;
+}
+
+/* "Retirer … ?" asked inside the sheet. */
+.edit-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.edit-confirm p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.edit-confirm-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+.edit-confirm-button {
+  flex: 1;
+  height: 48px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.edit-confirm-button[data-tone="warn"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* Placeholder rows while a page's first answer loads. Same heights as the
+   rows they stand for: stop rows 56 px, the line's rail 44 px, fiche rows ~36 px. */
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--line);
+  animation: skeleton-pulse calc(var(--dur-sheet) * 2) var(--ease-out) infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+
+.skeleton-lead {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.skeleton-small {
+  height: 10px;
+}
+
+.skeleton-time {
+  flex: none;
+  width: 36px;
+  height: 16px;
+}
+
+.skeleton-rail .skeleton-row {
+  min-height: 44px;
+}
+
+.skeleton-rail .skeleton-lead {
+  width: 12px;
+  height: 12px;
+  margin: 0 3px;
+  border-radius: 50%;
+}
+
+.skeleton-table .skeleton-row {
+  min-height: 36px;
+  gap: 14px;
+}
+
+/* A place sheet's name while its list loads, in the h2's line. */
+.skeleton-title {
+  width: 60%;
+  margin: 4px 0;
+}
+
+.skeleton-inline {
+  width: 7em;
+  margin: 4px 0 2px;
+}
+
+/* Shaped placeholders (1a–1d): each copies the box it stands for. */
+/* Own class names, the boxes copied: a test or a tap looking for a real .trip-card / .ticket-card
+   must never find a placeholder (a desktop e2e clicked one). */
+.skeleton-trips {
+  display: flex;
+  flex-direction: column;
+  gap: 10px; /* .trip-list */
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.skeleton-trip {
+  gap: 9px; /* .trip-card */
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--bg);
+}
+
+.skeleton-ticket {
+  gap: 14px; /* .ticket-card */
+  padding: 18px;
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+}
+
+.skeleton-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.skeleton-badges {
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.skeleton-big {
+  height: 18px;
+}
+
+.skeleton-badge {
+  flex: none;
+  width: 28px;
+  height: 22px;
+}
+
+.skeleton-bar {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.skeleton-group {
+  padding: 0 16px; /* .list-group's box */
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.tile .skeleton-tile-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.tile .skeleton-tile-row .skeleton-lead {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
+/* Inside a grey (--bg) card the plain --line grey nearly vanishes in light mode: a touch darker. */
+.skeleton-trip .skeleton,
+.tile .skeleton {
+  background: color-mix(in srgb, var(--line), var(--muted) 18%);
+}
+
+/* ---------- Follow mode after "Démarrer" ---------- */
+.follow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.follow-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.follow-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.follow-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.follow-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.follow-sub {
+  margin: 3px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.follow-sub[data-accent] {
+  color: var(--accent);
+}
+
+.follow-sub .live-dot {
+  display: inline-block;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
+/* Arrêter: always there, a plain grey button (it ends the follow mode, nothing is lost). */
+.follow-stop {
+  flex-shrink: 0;
+  height: var(--touch);
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Narrow phones (< 380 px): Arrêter keeps its square only (44 px, still named), so the
+   instruction gets the width and the small sheet keeps the arrival hour whole. */
+@media (max-width: 379px) {
+  .follow-stop {
+    width: var(--touch);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .follow-stop-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.follow-arrival {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The rail in follow mode: done steps grey and struck, the current one in bold. */
+.trip-steps[data-follow] li[data-state="done"] .step-title,
+.trip-steps[data-follow] li[data-state="done"] .step-detail,
+.trip-steps[data-follow] li[data-state="done"] .step-time {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.trip-steps[data-follow] li[data-state="done"] .step-mark {
+  opacity: 0.4;
+}
+
+.trip-steps[data-follow] li[data-state="current"] .step-title {
+  font-weight: 800;
+}
+
+.trip-steps[data-follow] li[data-state="current"] .step-walk {
+  color: var(--accent);
+}
+
+/* On board: the stops passed filled and grey, the next one tagged "prochain". */
+.step-via li[data-passed] {
+  color: var(--muted);
+}
+
+.step-via li[data-passed]::before {
+  background: var(--step-color);
+}
+
+.step-via li[data-next] {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.step-next {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}

@@ -1,0 +1,105 @@
+/*
+ * Design tokens: "Névé" palette.
+ * Theme: follows the system unless the user picks one in Réglages,
+ * which sets <html data-theme="light|dark">.
+ * Contrast: every text colour below passes WCAG AA (4.5:1) on --bg and --surface.
+ */
+:root {
+  color-scheme: light;
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface-2: #f3f6f6;
+  --text: #16323a;
+  --muted: #55696e;
+  --line: #e2eaea;
+  --accent: #1f7573;
+  --accent-contrast: #ffffff;
+  --accent-soft: #e6f0ef;
+  --live: #1f8a62;
+  --warn: #c0461b;
+  --warn-soft: #fbede6;
+  --map-land: #edf2f1;
+  --map-hill: #dde7e5;
+  --shadow-sheet: 0 -6px 24px rgba(22, 50, 58, 0.12);
+  --shadow-float: 0 2px 10px rgba(22, 50, 58, 0.14);
+  --shadow-panel: 0 8px 28px rgba(22, 50, 58, 0.14);
+  --track-off: #c8d6d6;
+  --backdrop: rgba(22, 50, 58, 0.28);
+  --pressed: #e2eaea;
+  --knob: #ffffff;
+  /* Behind partner logos M sends (PNGs drawn for white), in both themes. */
+  --logo-bg: #ffffff;
+  --illus-tram-a: #3376b8;
+  --illus-tram-b: #479a45;
+  --illus-tram-c: #c20078;
+
+  --font: "Manrope Variable", Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Manrope Variable", Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-sheet: 22px;
+  --radius-lg: 16px;
+  --radius-md: 14px;
+  --radius-sm: 12px;
+  --touch: 44px;
+  /* Motion: three speeds, three curves, nothing else.
+     Mirrored for JS animations in src/lib/motion.ts: change both together. */
+  --dur-quick: 150ms; /* a press, a small swap */
+  --dur-normal: 250ms; /* fades, lists arriving, a minute rolling */
+  --dur-sheet: 560ms; /* big moves only: the sheet's spring */
+  --dur-hold: 100ms; /* a list row shows its press only after this: a scroll never does (B) */
+  --ease-out: cubic-bezier(0.2, 1, 0.3, 1); /* settles, no overshoot */
+  --ease-spring: cubic-bezier(0.2, 1.4, 0.3, 1); /* a little overshoot */
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.5); /* leaving: speeds up as it goes */
+  --tabbar-h: 68px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1819;
+    --surface: #172425;
+    --surface-2: #1c2d2e;
+    --text: #e4eded;
+    --muted: #8fa3a7;
+    --line: #243536;
+    --accent: #3db5b2;
+    --accent-contrast: #0e1819;
+    --accent-soft: #1c3332;
+    --live: #34d399;
+    --warn: #fb923c;
+    --warn-soft: #2d1d13;
+    --map-land: #111c1d;
+    --map-hill: #162527;
+    --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.5);
+    --shadow-float: 0 2px 10px rgba(0, 0, 0, 0.45);
+    --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.55);
+    --track-off: #4a6264;
+    --backdrop: rgba(0, 0, 0, 0.5);
+    --pressed: #243536;
+    --knob: #0e1819;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1819;
+  --surface: #172425;
+  --surface-2: #1c2d2e;
+  --text: #e4eded;
+  --muted: #8fa3a7;
+  --line: #243536;
+  --accent: #3db5b2;
+  --accent-contrast: #0e1819;
+  --accent-soft: #1c3332;
+  --live: #34d399;
+  --warn: #fb923c;
+  --warn-soft: #2d1d13;
+  --map-land: #111c1d;
+  --map-hill: #162527;
+  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 2px 10px rgba(0, 0, 0, 0.45);
+  --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --track-off: #4a6264;
+  --backdrop: rgba(0, 0, 0, 0.5);
+  --pressed: #243536;
+  --knob: #0e1819;
+}
