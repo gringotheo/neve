@@ -335,6 +335,8 @@ describe("Itinéraire: a trip, step by step", () => {
     expect(heading).toHaveTextContent(/^20 min$/); // 22 with the walk to the platform, dropped (I3)
     expect(heading.nextElementSibling).toHaveTextContent(/^5 km · \d{2}:\d{2}5 km, arrivée \d{2}:\d{2}$/);
     expect(heading).toHaveFocus();
+    // "Partez dans" has no visible live dot (only screen readers hear "temps réel").
+    expect(document.querySelector(".trip-detail-head .live-dot")).toBeNull();
     // The list was full height: the trip opens large the first time.
     expect(screen.getByRole("region", { name: "Itinéraire" })).toHaveAttribute("data-snap", "2");
     // Large = everything: the 9 stops passed are unfolded; "10 arrêts · 17 min" folds them (I2).

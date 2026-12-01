@@ -88,12 +88,13 @@ export function TripDetail({
           </p>
         </div>
         {start}
-        {/* "Partez dans 1 h 16 min ●" on its own row under the header: beside
+        {/* "Partez dans 1 h 16 min" on its own row under the header: beside
             Démarrer it wrapped at 360 px. */}
         {status.leave !== null ? (
           <p className="trip-detail-status">
             {leaveText(t, status.leave, i18n.language)}
-            {status.live && <span className="live-dot" role="img" aria-label={t("departures.realtime")} />}
+            {/* No visible marker, like the follow header: screen readers still hear it. */}
+            {status.live && <span className="sr-only">, {t("departures.realtime")}</span>}
           </p>
         ) : null}
       </div>
@@ -109,8 +110,8 @@ export function TripDetail({
 }
 
 /**
- * "Partez dans N min ●": the trip's start minus now, following the boarding stop's live
- * departure when M has one (the dot). Ticks with the clock.
+ * "Partez dans N min": the trip's start minus now, following the boarding stop's live
+ * departure when M has one. Ticks with the clock.
  */
 function useTripStatus(trip: TripSummary): { leave: LeaveWhen | null; live: boolean } {
   const { live, now } = useLiveBoarding(trip);
