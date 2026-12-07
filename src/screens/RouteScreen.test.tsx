@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "../test/axe";
 import { apiFetch, EVENTS, PLAN, ROUTES, TRAM_B } from "../test/fixtures";
 import { AppRoutes } from "../App";
+import { clockAt } from "../lib/trips";
 import { useTrip } from "../store/trip";
 import { usePosition } from "../store/position";
 import { useFavorites } from "../store/favorites";
@@ -312,6 +313,30 @@ describe("Itinéraire: the trips", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+});
+
+describe("Itinéraire: a trip asked before the network went", () => {
+  it("says when its times are from instead of counting down to them", async () => {
+    const savedAt = Date.now() - 10 * 60_000;
+    const ok = apiFetch({ "/routers/default/index/routes": [...ROUTES, TRAM_B] });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        // No network: every answer is the service worker's saved copy, stamped with its time.
+        const res = await ok(input);
+        return new Response(await res.text(), { status: 200, headers: { "x-saved-at": String(savedAt) } });
+      })
+    );
+    useTrip.setState({ from: VICTOR_HUGO, to: BU });
+    const user = userEvent.setup();
+    renderAt();
+    const trips = await screen.findByRole("region", { name: "Trajets" });
+    await user.click(within(trips).getAllByRole("button")[0]);
+    await screen.findByRole("heading", { level: 2, name: "20 min" });
+    expect(screen.getByText(`Horaires de ${clockAt(savedAt)}`)).toBeInTheDocument();
+    expect(screen.queryByText(/Partez/)).toBeNull();
+    expect(screen.getByText("Hors ligne")).toBeInTheDocument();
+  });
 });
 
 describe("Itinéraire: a trip, step by step", () => {

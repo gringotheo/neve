@@ -12,6 +12,9 @@ export const fr = {
     tickets: "Compte",
   },
   map: {
+    offline: "Hors ligne",
+    offlineSince: "Données de {{time}}",
+    offlineSinceDay: "Données du {{date}} à {{time}}",
     whichStop: "Quel arrêt ?",
     title: "Carte",
     canvasLabel:
@@ -206,6 +209,7 @@ export const fr = {
     distance: "à {{distance}}",
   },
   route: {
+    savedTimes: "Horaires de {{time}}",
     clearFrom: "Retirer le départ",
     clearTo: "Retirer la destination",
     title: "Itinéraire",
@@ -310,6 +314,7 @@ export const fr = {
     noTrips: "Pas de passage à cette heure-là.",
   },
   tickets: {
+    offlineNote: "données de {{time}}",
     title: "Mes titres",
     heading: "Vos titres, toujours à portée de main",
     body: "Connectez-vous avec votre compte M pour voir vos abonnements et tickets.",
@@ -540,7 +545,7 @@ export const fr = {
     title: "Confidentialité",
     noAccount: "Pas besoin de compte pour la carte et les arrêts.",
     noTracking: "Aucune mesure d'audience, aucun traceur, aucune publicité.",
-    onDevice: "Vos réglages (apparence, langue, lignes affichées, favoris, dernières destinations) restent sur cet appareil.",
+    onDevice: "Vos réglages (apparence, langue, lignes affichées, favoris, dernières destinations) restent sur cet appareil. Une fois connecté, vos titres y sont aussi gardés pour les voir hors ligne, sans les données de validation, et effacés à la déconnexion.",
     location:
       "Votre position n'est demandée que lorsque vous touchez « Me localiser » ou utilisez « Ma position » dans un trajet. Sur la carte, elle sert à la centrer et à trouver les arrêts proches, sur votre appareil. Pour un trajet, ses coordonnées sont envoyées au calculateur d'itinéraires de M, comme le point d'arrivée.",
     network:

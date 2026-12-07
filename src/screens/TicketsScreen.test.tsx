@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "../test/axe";
+import { saveTickets } from "../lib/savedTickets";
+import { forgetTokens } from "../auth/keycloak";
+import { airwebFetch } from "../auth/pmg";
+import { noteNoNetwork } from "../store/connection";
 import { AppRoutes } from "../App";
 import {
   AIRWEB_CARNET,
@@ -161,6 +165,60 @@ describe("Titres, signed in: the list", () => {
     renderApp("/titres");
     expect(await screen.findByText("Impossible de charger vos titres.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+});
+
+describe("Titres without network", () => {
+  it("keeps the last list on the device, without the signed validation data", async () => {
+    vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
+    signedInWith([AIRWEB_PASS]);
+    renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    const saved = JSON.parse(localStorage.getItem("m_alt_tickets") ?? "null");
+    expect(saved.tickets).toHaveLength(1);
+    expect(saved.tickets[0]).not.toHaveProperty("payload");
+  });
+
+  it("shows the kept pass with how old it is, and one line for the account instead of six errors", async () => {
+    vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
+    signedInWith([]);
+    saveTickets([AIRWEB_PASS], Date.parse("2026-11-19T09:30:00Z"));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+    renderApp("/titres");
+    expect(await screen.findByRole("link", { name: "18-64 ans 30 Jours" })).toBeInTheDocument();
+    expect(screen.getByText(/données de 10:30/).closest("p")).toHaveTextContent("Hors ligne, données de 10:30");
+    // Every account row stays, greyed and not a link, "Hors ligne" beside its title.
+    const account = (await screen.findByRole("heading", { name: "Mon compte" })).closest("section")!;
+    await within(account as HTMLElement).findByText("Hors ligne");
+    for (const name of ["Mes achats", "Réductions", "Sur-Mesure", "Services", "Paiement"])
+      expect(within(account as HTMLElement).getByText(name)).toBeInTheDocument();
+    expect(within(account as HTMLElement).queryAllByRole("link")).toHaveLength(0);
+    expect(screen.queryByText("Impossible de charger.")).toBeNull();
+  });
+
+  it("the list still in memory says how old it is as soon as the network goes, and un-greys when it's back", async () => {
+    vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
+    signedInWith([AIRWEB_PASS]);
+    renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    expect(screen.queryByText(/données de/)).toBeNull();
+    act(() => noteNoNetwork());
+    expect(await screen.findByText(/données de 11:00/)).toBeInTheDocument();
+    // The account rows loaded before go grey too: no page where a change can't be saved.
+    const account = screen.getByRole("heading", { name: "Mon compte" }).closest("section")!;
+    expect(account).toHaveAttribute("data-offline");
+    expect(within(account as HTMLElement).queryAllByRole("link")).toHaveLength(0);
+    // The network is back: the next answer from M's account servers makes the rows tappable again.
+    noteNoNetwork();
+    await act(() => airwebFetch("/shop/customer/wallet/tickets"));
+    expect(account).not.toHaveAttribute("data-offline");
+    expect(within(account as HTMLElement).getAllByRole("link")).toHaveLength(6);
+  });
+
+  it("forgets the kept tickets with the session", () => {
+    saveTickets([AIRWEB_PASS]);
+    forgetTokens();
+    expect(localStorage.getItem("m_alt_tickets")).toBeNull();
   });
 });
 

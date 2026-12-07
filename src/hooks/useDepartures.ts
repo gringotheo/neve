@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchStopTimes } from "../api/client";
+import { fetchPlannedStopTimes, fetchStopTimes, isNetworkTrouble } from "../api/client";
 import { buildDepartureRows } from "../lib/departures";
 import { useRoutes } from "./useNetwork";
 
@@ -35,21 +35,35 @@ export const STALE_AFTER_S = 120;
 export function useDepartures(code: string | null, perRow = 3) {
   const routes = useRoutes();
   const query = useQuery(stopTimesQuery(code));
+  // No real time at all (offline, M down): the stop's planned times from its lines' saved days.
+  // Real time that only stopped updating keeps its own "no update since" instead.
+  // An error M itself sent stays an error.
+  const noLive = query.isError && !query.data && isNetworkTrouble(query.error);
+  const planned = useQuery({
+    queryKey: ["plannedStoptimes", code],
+    queryFn: ({ signal }) => fetchPlannedStopTimes(code!, signal),
+    enabled: !!code && noLive,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const data = query.data ?? (noLive ? planned.data : undefined);
   const now = useNowSeconds();
   const index = useMemo(() => new Map((routes.data ?? []).map((r) => [r.id, r])), [routes.data]);
   const updatedAt = query.dataUpdatedAt / 1000;
   const stale = !!query.data && now - updatedAt > STALE_AFTER_S;
   const rows = useMemo(() => {
-    if (!query.data) return undefined;
-    const built = buildDepartureRows(query.data, index, now, perRow);
+    if (!data) return undefined;
+    const built = buildDepartureRows(data, index, now, perRow);
     // Old real time is only an estimate now: drawn like timetable times (no dot).
     return stale ? built.map((r) => ({ ...r, times: r.times.map((x) => ({ ...x, realtime: false })) })) : built;
-  }, [query.data, index, now, perRow, stale]);
+  }, [data, index, now, perRow, stale]);
   return {
     rows,
     now,
-    isLoading: query.isLoading,
-    isError: query.isError && !query.data,
+    isLoading: query.isLoading || (noLive && planned.isPending),
+    isError: query.isError && !query.data && (!noLive || planned.isError),
+    /** Times from the saved timetable: the stop's real time can't be had right now. */
+    planned: !!rows && noLive,
     refetch: query.refetch,
     /** Minutes since the last successful update, when it's too old to call live; else null. */
     staleMinutes: stale ? Math.floor((now - updatedAt) / 60) : null,

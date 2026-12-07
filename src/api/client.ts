@@ -1,9 +1,12 @@
 import { API_BASE } from "../config";
+import { noteLiveAnswer, noteNoNetwork } from "../store/connection";
 import type { Route, Cluster, PatternStopTimes, Departure, TransitEvent, PlanResponse, PlaceFeature, TimetableDirection, PointFeature, ParkingLive, GbfsAnswer, CamVideo, AirAnswer, TrafficShape, TrafficLevels, RouteCalendar } from "./types";
 import type { PolyFeature } from "../lib/networkGeo";
 import type { RouteTypeBlock } from "../lib/lineGroups";
-import { addDays, fromWallMs, mergePlatforms, pageBefore, wallMs as wallMsOf, type Wall } from "../lib/timetable";
+import { addDays, fromWallMs, mergePlatforms, nowWall as nowWallClock, pageBefore, wallMs as wallMsOf, type Wall } from "../lib/timetable";
 import { displayCase } from "../lib/displayCase";
+import { DAY_TRIPS, dayPageTime, serviceDayOf, sliceDay, stopTimesFromDay } from "../lib/dayTimetable";
+import { routeIdOfPattern } from "../lib/departures";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -63,13 +66,39 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   }
 }
 
+/**
+ * Answers the service worker serves from its saved copy even with network (line shapes, a line's
+ * whole day): they say nothing about being online.
+ */
+const ALWAYS_SAVED = /\/lines\/poly\b|nbTrips=500\b/;
+
+const savedAts = new WeakMap<object, number>();
+
+/** When the service worker saved this answer, if it came from its copy (no network then). */
+export function savedAtOf(body: unknown): number | undefined {
+  return typeof body === "object" && body !== null ? savedAts.get(body) : undefined;
+}
+
 async function getJsonOnce<T>(path: string, signal: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, { signal });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { signal });
+  } catch (e) {
+    if (!signal.aborted) noteNoNetwork();
+    throw e;
+  }
+  // Stamped by the service worker on the copies it saves (see vite.config.ts).
+  const savedAt = Number(res.headers.get("x-saved-at")) || undefined;
+  if (!ALWAYS_SAVED.test(path)) {
+    if (savedAt) noteNoNetwork();
+    else noteLiveAnswer();
+  }
   if (res.status === 204) return [] as unknown as T; // the API answers 204 for "no result"
   if (!res.ok) throw new ApiError(res.status, path);
   const body: unknown = await res.json();
   const error = errorBody(body);
   if (error !== null) throw new ApiError(res.status, path, error);
+  if (savedAt && typeof body === "object" && body !== null) savedAts.set(body, savedAt);
   return body as T;
 }
 
@@ -121,6 +150,33 @@ export async function fetchRouteClusters(routeId: string, signal?: AbortSignal):
   return list.map((c) => ({ ...c, name: cleanName(c.name), city: cleanOpt(c.city) }));
 }
 
+export class NothingSavedError extends Error {
+  constructor(clusterCode: string) {
+    super(`No saved timetable for ${clusterCode}`);
+    this.name = "NothingSavedError";
+  }
+}
+
+/**
+ * A stop's planned departures from the saved days of its lines (never shown as live), for when
+ * its real time can't be had at all. Without network these come from the service worker's copy.
+ */
+export async function fetchPlannedStopTimes(clusterCode: string, signal?: AbortSignal): Promise<PatternStopTimes[]> {
+  const { date } = serviceDayOf(wallMsOf(nowWallClock()));
+  // M may list a line twice for one stop.
+  const routeIds = [...new Set((await fetchClusterRoutes(clusterCode, signal)).map((r) => r.id))];
+  const days = await Promise.all(
+    routeIds.map((id) =>
+      askTimetablePage(id, dayPageTime(date), DAY_TRIPS, signal).then(
+        (day) => stopTimesFromDay(id, day, date, clusterCode),
+        () => null
+      )
+    )
+  );
+  if (days.every((d) => d === null)) throw new NothingSavedError(clusterCode);
+  return days.flatMap((d) => d ?? []);
+}
+
 /** Lines serving a stop. */
 export function fetchClusterRoutes(clusterCode: string, signal?: AbortSignal): Promise<Route[]> {
   return getJson<Route[]>(`/routers/default/index/clusters/${encodeURIComponent(clusterCode)}/routes`, signal);
@@ -128,10 +184,8 @@ export function fetchClusterRoutes(clusterCode: string, signal?: AbortSignal): P
 
 /** Raw real-time passages at a stop (phase 2). */
 export async function fetchStopTimes(clusterCode: string, signal?: AbortSignal): Promise<PatternStopTimes[]> {
-  const list = await getJson<PatternStopTimes[]>(
-    `/routers/default/index/clusters/${encodeURIComponent(clusterCode)}/stoptimes`,
-    signal
-  );
+  const list = await getJson<PatternStopTimes[]>(`/routers/default/index/clusters/${encodeURIComponent(clusterCode)}/stoptimes`, signal);
+  for (const routeId of new Set(list.map((p) => routeIdOfPattern(p.pattern.id)))) saveDayTimetable(routeId);
   return list.map((p) => ({
     ...p,
     pattern: { ...p.pattern, desc: cleanOpt(p.pattern.desc), lastStopName: cleanOpt(p.pattern.lastStopName) },
@@ -245,7 +299,48 @@ export async function fetchLater(routeId: string, nextTime: number, date: string
 /** Minutes after midnight from which M's ficheHoraires serves the new day (03:00 still the old one). */
 const NEXT_DAY_FROM = 4 * 60;
 
+/**
+ * Network trouble (offline, no answer in time), not an answer from M: the cases where a saved
+ * day's timetable can stand in.
+ */
+export function isNetworkTrouble(e: unknown, signal?: AbortSignal): boolean {
+  return !signal?.aborted && !(e instanceof ApiError) && !(e instanceof DOMException && e.name === "AbortError");
+}
+
+const savedDays = new Set<string>();
+
+/**
+ * Asks once per line and day for the whole day's timetable, so the app can stand in for M
+ * without network. The answer is kept by the service worker (see `vite.config.ts`).
+ */
+export function saveDayTimetable(routeId: string, date = serviceDayOf(wallMsOf(nowWallClock())).date): void {
+  const key = `${routeId}|${date}`;
+  if (savedDays.has(key) || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+  savedDays.add(key);
+  askTimetablePage(routeId, dayPageTime(date), DAY_TRIPS).catch(() => savedDays.delete(key));
+}
+
+/** A page cut from the saved day, or the original error when that day was never saved. */
+async function fromSavedDay(routeId: string, wallMs: number, nbTrips: number, error: unknown): Promise<TimetableDirection[]> {
+  const { date, seconds } = serviceDayOf(wallMs);
+  const day = await askTimetablePage(routeId, dayPageTime(date), DAY_TRIPS).catch(() => {
+    throw error;
+  });
+  return sliceDay(day, date, seconds, nbTrips);
+}
+
 async function fetchTimetablePage(routeId: string, wallMs: number, nbTrips: number, signal?: AbortSignal): Promise<TimetableDirection[]> {
+  try {
+    const page = await askTimetablePage(routeId, wallMs, nbTrips, signal);
+    saveDayTimetable(routeId, serviceDayOf(wallMs).date);
+    return page;
+  } catch (e) {
+    if (!isNetworkTrouble(e, signal)) throw e;
+    return fromSavedDay(routeId, wallMs, nbTrips, e);
+  }
+}
+
+async function askTimetablePage(routeId: string, wallMs: number, nbTrips: number, signal?: AbortSignal): Promise<TimetableDirection[]> {
   const q = new URLSearchParams({ route: routeId, time: String(wallMs), nbTrips: String(nbTrips) });
   const body = await getJson<Record<string, TimetableDirection>>(`/ficheHoraires/json?${q}`, signal);
   return ["0", "1"]
@@ -307,6 +402,8 @@ export async function planJourney(
     q.set("arriveBy", String(when.arriveBy));
   }
   const res = await getJson<PlanResponse>(`/routers/default/plan?${q.toString()}`, signal);
+  const savedAt = savedAtOf(res);
+  if (savedAt) res.savedAt = savedAt;
   for (const it of res.plan?.itineraries ?? [])
     for (const leg of it.legs ?? []) {
       leg.from = { ...leg.from, name: cleanName(leg.from.name) };

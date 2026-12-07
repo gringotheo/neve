@@ -16,6 +16,8 @@ import { clockAt, type LegEnd, type TripLeg, type TripSummary } from "../lib/tri
 import { leaveWhen, type LeaveWhen } from "../lib/tripLive";
 import { useLiveBoarding } from "../hooks/useTripLive";
 import { tripAlerts } from "../lib/disruptions";
+import { useConnection } from "../store/connection";
+import { savedWhen } from "../lib/savedAt";
 
 /** Another way to go, offered on the trip sheet's "Ou" line (replaces the bike toggle). */
 export interface OtherWay {
@@ -69,6 +71,11 @@ export function TripDetail({
       {t("route.start")}
     </button>
   );
+  const offline = useConnection((st) => st.offline);
+  const liveAt = useConnection((st) => st.liveAt);
+  const savedMs = trip.savedAt ?? liveAt;
+  const saved = offline && savedMs !== null ? savedWhen(savedMs, Date.now(), i18n.language) : null;
+  const savedWhenText = saved && t("route.savedTimes", { time: saved.date ? `${saved.date} ${saved.time}` : saved.time });
   const distance = formatDistance(trip.meters, i18n.language);
   const arrive = clockAt(trip.end);
 
@@ -90,7 +97,10 @@ export function TripDetail({
         {start}
         {/* "Partez dans 1 h 16 min" on its own row under the header: beside
             Démarrer it wrapped at 360 px. */}
-        {status.leave !== null ? (
+        {offline ? (
+          // A trip asked before the network went: its times may be past, so no countdown.
+          savedWhenText && <p className="trip-detail-saved">{savedWhenText}</p>
+        ) : status.leave !== null ? (
           <p className="trip-detail-status">
             {leaveText(t, status.leave, i18n.language)}
             {/* No visible marker, like the follow header: screen readers still hear it. */}

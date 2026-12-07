@@ -55,6 +55,9 @@ export default defineConfig(({ mode }) => ({
           ],
         },
         workbox: {
+          // The map's worker (.mjs) and the font must be saved with the app: without the worker
+          // the map can't start offline at all, not even with the lines already saved.
+          globPatterns: ["**/*.{js,mjs,css,html,woff2,svg,png}"],
           // Cache the open transit API so the last known data shows offline.
           runtimeCaching: [
             {
@@ -81,12 +84,34 @@ export default defineConfig(({ mode }) => ({
               handler: "NetworkOnly",
             },
             {
+              // A line's whole day (`lib/dayTimetable.ts`): the address names the day, so one saved
+              // copy serves that whole day offline. Asked once per line and day.
+              urlPattern: /^https:\/\/data\.mobilites-m\.fr\/api\/ficheHoraires\/json\?(?=.*nbTrips=500\b).*/,
+              handler: "CacheFirst",
+              options: {
+                cacheName: "m-day",
+                expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 2 },
+              },
+            },
+            {
               urlPattern: /^https:\/\/data\.mobilites-m\.fr\/api\/.*/,
               handler: "NetworkFirst",
               options: {
                 cacheName: "m-api",
                 networkTimeoutSeconds: 4,
                 expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 },
+                plugins: [
+                  {
+                    // The saved copy carries the time it was saved: an answer with this header came
+                    // from the copy (no network), and the app says how old it is.
+                    cacheWillUpdate: async ({ response }) => {
+                      if (!response || response.status !== 200) return null;
+                      const headers = new Headers(response.headers);
+                      headers.set("x-saved-at", String(Date.now()));
+                      return new Response(await response.blob(), { status: 200, statusText: response.statusText, headers });
+                    },
+                  },
+                ],
               },
             },
             {

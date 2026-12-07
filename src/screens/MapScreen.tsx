@@ -27,6 +27,7 @@ import { useParkingLive, useVisiblePois } from "../hooks/usePois";
 import { useTraffic } from "../hooks/useTraffic";
 import { AirRow } from "../components/AirQuality";
 import { buildPoiGeoJSON } from "../lib/poi";
+import { OfflinePill } from "../components/OfflinePill";
 import { ChevronIcon, CloseIcon, LocateIcon, MinusIcon, PinIcon, PlusIcon, SearchIcon, SettingsIcon, StarIcon, WalkIcon } from "../components/Icons";
 import { ModalSheet } from "../components/ModalSheet";
 import { FavouritesEditor } from "../components/FavouritesEditor";
@@ -392,6 +393,7 @@ export function MapStage() {
         </button>
       </div>
 
+      <OfflinePill />
       <p className="map-status" role="status" hidden={!status}>
         {status}
       </p>

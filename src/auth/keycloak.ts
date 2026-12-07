@@ -6,6 +6,7 @@
 
 import { OIDC } from "../config";
 import { base64url, pkceChallenge } from "../lib/sha256";
+import { forgetSavedTickets } from "../lib/savedTickets";
 
 const STORE_KEY = "m_tokens";
 const VERIFIER_KEY = "m_pkce_verifier";
@@ -211,6 +212,8 @@ async function refresh(refreshToken: string): Promise<string | null> {
 /** Drop the tokens on this device only. */
 export function forgetTokens(): void {
   remove(STORE_KEY);
+  // The tickets kept for offline use go with the session.
+  forgetSavedTickets();
   notify();
 }
 

@@ -119,7 +119,10 @@ export function useTrips(from: TripPoint | null, to: TripPoint | null) {
     const fromStop = from?.kind === "stop" ? from.name : null;
     const toStop = to?.kind === "stop" ? to.name : null;
     return orderTrips(
-      (query.data.plan?.itineraries ?? []).map((it) => trimWalksAtStops(summarise(it, byGtfs), fromStop, toStop))
+      (query.data.plan?.itineraries ?? []).map((it) => ({
+        ...trimWalksAtStops(summarise(it, byGtfs), fromStop, toStop),
+        savedAt: query.data.savedAt,
+      }))
     );
   }, [query.data, routes.data, from, to]);
   return {

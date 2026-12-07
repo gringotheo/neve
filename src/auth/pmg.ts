@@ -6,6 +6,7 @@
 import { AIRWEB, PMG } from "../config";
 import { REQUEST_TIMEOUT_MS } from "../api/client";
 import { getAccessToken } from "./keycloak";
+import { noteLiveAnswer, noteNoNetwork } from "../store/connection";
 
 export class PmgError extends Error {
   /** 0 = no answer (offline or timed out). */
@@ -53,10 +54,13 @@ async function accountFetch<T>(url: string, extraHeaders: Record<string, string>
       body: form ? (init.body as FormData) : json ? JSON.stringify(init.body) : undefined,
     });
   } catch (e) {
+    noteNoNetwork();
     throw new PmgError(0, e instanceof Error ? e.message : "network");
   } finally {
     clearTimeout(timer);
   }
+  // An answer, whatever it says: the network is back.
+  noteLiveAnswer();
   if (!res.ok) {
     let message = `HTTP ${res.status}`;
     let code: number | string | null = null;

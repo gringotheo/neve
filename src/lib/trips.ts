@@ -70,6 +70,8 @@ export interface TripSummary {
   /** Only cycling (bike mode): the card says "4,2 km à vélo". */
   bikeOnly: boolean;
   bikeMeters: number;
+  /** When its answer was saved, if it came from the offline copy (ms): "Horaires de 14:05". */
+  savedAt?: number;
 }
 
 const minutesOf = (seconds: number) => Math.max(1, Math.round(seconds / 60));

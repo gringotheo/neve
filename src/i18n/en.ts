@@ -16,6 +16,9 @@ export const en: Shape<typeof fr> = {
     tickets: "Account",
   },
   map: {
+    offline: "Offline",
+    offlineSince: "Data from {{time}}",
+    offlineSinceDay: "Data from {{date}}, {{time}}",
     whichStop: "Which stop?",
     title: "Map",
     canvasLabel: "Map of lines and stops. Arrow keys to move, plus and minus to zoom. Tap a stop to open it.",
@@ -209,6 +212,7 @@ export const en: Shape<typeof fr> = {
     distance: "{{distance}} away",
   },
   route: {
+    savedTimes: "Times from {{time}}",
     clearFrom: "Remove the start",
     clearTo: "Remove the destination",
     title: "Directions",
@@ -313,6 +317,7 @@ export const en: Shape<typeof fr> = {
     noTrips: "No departures at that time.",
   },
   tickets: {
+    offlineNote: "data from {{time}}",
     title: "My tickets",
     heading: "Your tickets, always at hand",
     body: "Sign in with your M account to see your passes and tickets.",
@@ -543,7 +548,7 @@ export const en: Shape<typeof fr> = {
     title: "Privacy",
     noAccount: "No account needed for the map and stops.",
     noTracking: "No analytics, no trackers, no ads.",
-    onDevice: "Your settings (appearance, language, lines shown, favourites, recent destinations) stay on this device.",
+    onDevice: "Your settings (appearance, language, lines shown, favourites, recent destinations) stay on this device. Once signed in, your tickets are kept there too so you can see them offline, without the validation data, and erased when you sign out.",
     location:
       "Your location is only asked for when you tap “Show my location” or use “My location” in a trip. On the map, it centres the map and finds nearby stops, on your device. For a trip, its coordinates are sent to M's journey planner, like the destination.",
     network:

@@ -166,6 +166,8 @@ export interface Itinerary {
 
 export interface PlanResponse {
   plan?: { itineraries: Itinerary[] };
+  /** Set by us when the answer came from the offline copy: when it was saved (ms). */
+  savedAt?: number;
   /**
    * In an HTTP 200 answer. `message` "PATH_NOT_FOUND" (id 404) = really no trip; "SYSTEM_ERROR"
    * (id 500, "calculateur temporairement indisponible") = M's planner failed (it does, every time,

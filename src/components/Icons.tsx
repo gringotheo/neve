@@ -352,3 +352,11 @@ export const CardIcon = (p: IconProps) => (
     <path d="M3 10h18M7 15h3" />
   </Svg>
 );
+
+/** A cloud struck through: no network. */
+export const OfflineIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 18h10a4 4 0 0 0 1.6-7.7A6 6 0 0 0 7.2 8.6 4.7 4.7 0 0 0 7 18z" />
+    <path d="M3 3l18 18" />
+  </Svg>
+);

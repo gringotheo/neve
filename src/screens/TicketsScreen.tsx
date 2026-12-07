@@ -5,14 +5,16 @@ import { SkeletonTicket } from "../components/Skeleton";
 import { AccountRows, EditOnM, SignInScreen } from "./AccountScreens";
 import { usePageSetup } from "../hooks/usePageSetup";
 import { useSession } from "../hooks/useSession";
-import { useTickets } from "../hooks/useTickets";
+import { ticketsSavedAt, useTickets } from "../hooks/useTickets";
+import { savedWhen } from "../lib/savedAt";
+import { useConnection } from "../store/connection";
 import { useNowSeconds } from "../hooks/useDepartures";
 import { AuthError, handleCallback, login, logout } from "../auth/keycloak";
 import { daysLeft, shareLeft, sortTickets, summarizeTicket, type TicketSummary } from "../lib/tickets";
 import { Minutes, TicketLineBadge, TicketStatus } from "../components/TicketParts";
 import { useDayFormat } from "../hooks/useDayFormat";
 import { useFirstShow } from "../hooks/useFirstShow";
-import { BackIcon, ExternalIcon } from "../components/Icons";
+import { BackIcon, ExternalIcon, OfflineIcon } from "../components/Icons";
 import { M_WALLET_URL } from "../config";
 
 
@@ -43,6 +45,9 @@ function TicketList() {
   const { t } = useTranslation();
   usePageSetup(t("account.title"));
   const { list, now, query } = useSummaries();
+  // Offline, the list says how old it is, whether it was read back from the device or is still
+  // in memory from before the network went.
+  const offline = useConnection((st) => st.offline);
   // Cards cascade in the first time only; back from a ticket, they're just there.
   const cascade = useFirstShow("tickets");
 
@@ -52,9 +57,12 @@ function TicketList() {
         <h1 tabIndex={-1}>{t("account.title")}</h1>
       </header>
       <section className="settings-section" aria-labelledby="tickets-title">
-        <h2 id="tickets-title" className="section-title">
-          {t("tickets.title")}
-        </h2>
+        <div className="section-title-row">
+          <h2 id="tickets-title" className="section-title">
+            {t("tickets.title")}
+          </h2>
+          <SavedNote at={ticketsSavedAt(query.data) ?? (offline && query.data ? query.dataUpdatedAt : undefined)} />
+        </div>
         {list === undefined ? (
           <TicketsLoadState error={query.isError} retry={() => void query.refetch()} />
         ) : list.length === 0 ? (
@@ -78,6 +86,21 @@ function TicketList() {
         {t("tickets.logout")}
       </button>
     </div>
+  );
+}
+
+/** "Hors ligne, données de 14:32" beside "Mes titres": the list is the copy kept on the device. */
+function SavedNote({ at }: { at: number | undefined }) {
+  const { t, i18n } = useTranslation();
+  if (at === undefined) return null;
+  const when = savedWhen(at, Date.now(), i18n.language);
+  return (
+    <p className="saved-note" role="status">
+      <OfflineIcon size={16} />
+      <span>
+        <strong>{t("map.offline")}</strong>, {t("tickets.offlineNote", { time: when.date ? `${when.date} ${when.time}` : when.time })}
+      </span>
+    </p>
   );
 }
 

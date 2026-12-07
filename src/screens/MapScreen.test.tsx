@@ -132,8 +132,10 @@ describe("map screen: home", () => {
   it("reports when the lines can't be loaded", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("offline"))));
     renderMap();
-    expect(screen.getByRole("status")).toHaveTextContent("Chargement des lignes");
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Impossible de charger les lignes"));
+    expect(screen.getByText("Chargement des lignes…")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Impossible de charger les lignes. Vérifiez la connexion.")).toBeInTheDocument());
+    // No network: the pill says so, over the map.
+    expect(screen.getByText("Hors ligne")).toBeInTheDocument();
   });
 });
 
@@ -711,6 +713,21 @@ describe("stops M lists once per network", () => {
     await user.click(within(dialog).getByRole("button", { name: /Chavant/ }));
     expect(screen.getByTestId("search")).toHaveTextContent("?arret=SEM%3AGENCHAV");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull()); // after its closing slide
+  });
+});
+
+describe("stop: no network at all", () => {
+  it("shows the planned times from its lines' saved days, never as live", async () => {
+    const ok = apiFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => (String(input).includes("/stoptimes") ? Promise.reject(new TypeError("offline")) : ok(input)))
+    );
+    renderMap("/?arret=SEM%3AGENVH");
+    const list = await screen.findByRole("list", { name: "Prochains départs" }, { timeout: 4000 });
+    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(within(list).queryAllByRole("img", { name: "temps réel" })).toHaveLength(0);
+    expect(screen.queryByText("Impossible de charger les départs de cet arrêt.")).toBeNull();
   });
 });
 

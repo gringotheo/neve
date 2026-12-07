@@ -24,6 +24,7 @@ import { ListGroup, ListRow } from "../components/ListGroup";
 import { EditSheet, type EditTarget } from "./AccountEdit";
 import { useAddresses } from "../hooks/useAccountEdit";
 import { ADDRESS_TITLE, addressLine, plateLook, SENDABLE_PROOFS, type EditableAddress, type SendableProof } from "../lib/accountEdit";
+import { useConnection } from "../store/connection";
 import {
   BackIcon,
   CardIcon,
@@ -33,6 +34,8 @@ import {
   CopyIcon,
   ExternalIcon,
   GridIcon,
+  OfflineIcon,
+  PersonIcon,
   ReceiptIcon,
   ReductionIcon,
 } from "../components/Icons";
@@ -89,6 +92,7 @@ export function AccountRows() {
   const pay = usePaymentMeans();
   const { upcoming } = useSurMesure(profile.data?.accountId);
   const headingId = useId();
+  const offline = useConnection((st) => st.offline);
   const p = profile.data;
 
   // What the page holds, not a status (nothing after a " · " on these rows).
@@ -114,24 +118,34 @@ export function AccountRows() {
   );
 
   const chevron = <ChevronIcon size={16} />;
+  // No network: every row stays, greyed and not tappable, and the title says why (instead of an
+  // error on each, or a page where a change can't be saved). Same whether loaded before or not.
+  const paused = offline;
+  const row = (to: string, subtitle: ReactNode) => (paused ? {} : { to, subtitle, trailing: chevron });
   return (
-    <section className="settings-section" aria-labelledby={headingId}>
-      <h2 id={headingId} className="section-title">
-        {t("account.section")}
-      </h2>
+    <section className="settings-section" aria-labelledby={headingId} data-offline={paused || undefined}>
+      <div className="section-title-row">
+        <h2 id={headingId} className="section-title">
+          {t("account.section")}
+        </h2>
+        {paused && (
+          <p className="saved-note" role="status">
+            <OfflineIcon size={16} />
+            <strong>{t("map.offline")}</strong>
+          </p>
+        )}
+      </div>
       <ListGroup labelledBy={headingId}>
         <ListRow
-          to="/titres/profil"
-          leading={<span className="account-avatar">{p?.initials || <PersonInitialsFallback />}</span>}
+          leading={<span className="account-avatar">{p?.initials || (paused ? <PersonIcon size={20} /> : <PersonInitialsFallback />)}</span>}
           title={p?.name || t("account.profile")}
-          subtitle={profileLine}
-          trailing={chevron}
+          {...row("/titres/profil", profileLine)}
         />
-        <ListRow to="/titres/achats" leading={<Tile><ReceiptIcon size={20} /></Tile>} title={t("account.orders")} subtitle={orderLine} trailing={chevron} />
-        <ListRow to="/titres/reductions" leading={<Tile><ReductionIcon size={20} /></Tile>} title={t("account.reductions")} subtitle={benefitLine} trailing={chevron} />
-        <ListRow to="/titres/sur-mesure" leading={<Tile><ChartIcon size={20} /></Tile>} title={t("account.surMesure")} subtitle={surLine} trailing={chevron} />
-        <ListRow to="/titres/services" leading={<Tile><GridIcon size={20} /></Tile>} title={t("account.services")} subtitle={serviceLine} trailing={chevron} />
-        <ListRow to="/titres/paiement" leading={<Tile><CardIcon size={20} /></Tile>} title={t("account.payment")} subtitle={payLine} trailing={chevron} />
+        <ListRow leading={<Tile><ReceiptIcon size={20} /></Tile>} title={t("account.orders")} {...row("/titres/achats", orderLine)} />
+        <ListRow leading={<Tile><ReductionIcon size={20} /></Tile>} title={t("account.reductions")} {...row("/titres/reductions", benefitLine)} />
+        <ListRow leading={<Tile><ChartIcon size={20} /></Tile>} title={t("account.surMesure")} {...row("/titres/sur-mesure", surLine)} />
+        <ListRow leading={<Tile><GridIcon size={20} /></Tile>} title={t("account.services")} {...row("/titres/services", serviceLine)} />
+        <ListRow leading={<Tile><CardIcon size={20} /></Tile>} title={t("account.payment")} {...row("/titres/paiement", payLine)} />
       </ListGroup>
     </section>
   );

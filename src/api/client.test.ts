@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, fetchAllClusters, fetchRoutes, fetchDayEnd, fetchDayStart, fetchLater, fetchStopTimes, fetchTimetable, REQUEST_TIMEOUT_MS, TimeoutError } from "./client";
+import { ApiError, fetchAllClusters, fetchRoutes, fetchDayEnd, fetchDayStart, fetchLater, fetchPlannedStopTimes, fetchStopTimes, savedAtOf, fetchTimetable, REQUEST_TIMEOUT_MS, TimeoutError } from "./client";
 import { apiFetch } from "../test/fixtures";
+import { useConnection } from "../store/connection";
 
 describe("fetchAllClusters", () => {
   it("reads each stop's position from the GeoJSON geometry", async () => {
@@ -106,6 +107,8 @@ describe("fetchTimetable after the day's last departure", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
+        // The whole day kept for offline use is asked on the side: not part of this page.
+        if (String(input).includes("nbTrips=500")) return Response.json(page([]));
         urls.push(String(input));
         // First the evening page with that morning's trips, then the next day's.
         return Response.json(urls.length === 1 ? page([21420]) : page([21780]));
@@ -117,6 +120,79 @@ describe("fetchTimetable after the day's last departure", () => {
     expect(urls[1]).toContain(`time=${Date.UTC(2026, 10, 28, 4, 0)}`); // M serves the new day from ~04:00
     expect(dirs[0].date).toBe("2026-11-28");
     expect(dirs[0].arrets[0].trips).toEqual([21780]);
+  });
+});
+
+describe("answers from the service worker's saved copy", () => {
+  it("marks the app offline and keeps when the copy was saved; a live answer marks it online", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ id: "SEM:A" }], { headers: { "x-saved-at": "1700000000000" } })));
+    const routes = await fetchRoutes();
+    expect(savedAtOf(routes)).toBe(1_700_000_000_000);
+    expect(useConnection.getState().offline).toBe(true);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ id: "SEM:A" }])));
+    expect(savedAtOf(await fetchRoutes())).toBeUndefined();
+    expect(useConnection.getState().offline).toBe(false);
+  });
+
+  it("a request with no answer marks the app offline", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(fetchRoutes()).rejects.toThrow();
+    expect(useConnection.getState().offline).toBe(true);
+  });
+});
+
+describe("without network: the line's saved day stands in", () => {
+  const day = {
+    "0": {
+      arrets: [
+        { stopId: "S1", name: "Alpha", city: "Grenoble", trips: [6 * 3600, 7 * 3600, 8 * 3600], parentStation: { code: "SEM:A" } },
+        { stopId: "S2", name: "Zeta", city: "Grenoble", trips: [6 * 3600 + 600, 7 * 3600 + 600, 8 * 3600 + 600], parentStation: { code: "SEM:Z" } },
+      ],
+      trips: [{ tripId: "t6" }, { tripId: "t7" }, { tripId: "t8" }],
+    },
+  };
+
+  it("cuts the asked page from the saved day when the page itself can't be had", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        urls.push(String(input));
+        // Offline: only the saved day answers (the service worker's copy).
+        if (String(input).includes("nbTrips=500")) return Response.json(day);
+        throw new TypeError("Failed to fetch");
+      })
+    );
+    const dirs = await fetchTimetable("SEM:OFF1", Date.UTC(2026, 11, 7, 6, 30), 1);
+    expect(urls[urls.length - 1]).toContain(`time=${Date.UTC(2026, 11, 7, 4, 0)}`);
+    expect(dirs[0].trips).toEqual([{ tripId: "t7" }]);
+    expect(dirs[0].arrets[0].trips).toEqual([7 * 3600]);
+  });
+
+  it("keeps the real error when no day was saved", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(fetchTimetable("SEM:OFF2", Date.UTC(2026, 11, 7, 6, 30), 1)).rejects.toThrow("Failed to fetch");
+  });
+
+  it("never stands in for an answer M gave (an error page stays an error)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 503 })));
+    await expect(fetchTimetable("SEM:OFF3", Date.UTC(2026, 11, 7, 6, 30), 1)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it("builds a stop's planned departures from its lines' saved days", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u.includes("/clusters/SEM%3AA/routes")) return Response.json([{ id: "SEM:OFF4" }]);
+        if (u.includes("nbTrips=500")) return Response.json(day);
+        throw new TypeError("Failed to fetch");
+      })
+    );
+    const patterns = await fetchPlannedStopTimes("SEM:A");
+    expect(patterns).toHaveLength(1);
+    expect(patterns[0].pattern.lastStopName).toBe("Grenoble, Zeta");
+    expect(patterns[0].times.every((t) => !t.realtime)).toBe(true);
   });
 });
 

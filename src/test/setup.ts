@@ -5,6 +5,7 @@ import { cleanup } from "@testing-library/react";
 import i18n from "../i18n";
 import { useSettings } from "../store/settings";
 import { forgetSheetHeight } from "../store/sheetHeight";
+import { useConnection } from "../store/connection";
 
 expect.extend(axeMatchers);
 
@@ -35,6 +36,7 @@ beforeEach(async () => {
   localStorage.clear();
   forgetSheetHeight();
   useSettings.setState({ theme: "system", language: "fr" });
+  useConnection.setState({ offline: false, liveAt: null });
   await i18n.changeLanguage("fr");
   document.documentElement.removeAttribute("data-theme");
   document.documentElement.lang = "fr";
