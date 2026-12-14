@@ -24,3 +24,11 @@ docs/account-api.md
 VPS-SETUP.txt
 docs/private/
 docs/landmines.md
+
+# added by claude-kit
+docs/DESIGN.md
+docs/PATTERNS.md
+docs/stack-*.md
+docs/design-reference.md
+docs/plans/
+coverage
