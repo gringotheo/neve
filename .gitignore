@@ -32,3 +32,7 @@ docs/stack-*.md
 docs/design-reference.md
 docs/plans/
 coverage
+
+# added by claude-kit
+!.env.*.example
+docs/MAP.md
