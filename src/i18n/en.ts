@@ -313,7 +313,7 @@ export const en: Shape<typeof fr> = {
     nextMonth: "Next month",
     hours: "Hours",
     minutes: "Minutes",
-    ok: "OK",
+    ok: "Done",
     noTrips: "No departures at that time.",
   },
   tickets: {

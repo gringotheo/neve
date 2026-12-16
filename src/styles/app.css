@@ -656,6 +656,7 @@ a.stop-row:active::before,
   font-size: 22px;
   font-weight: 800; /* same weight as every sheet title */
   letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 /* Same ✕ as a stop's (44 px soft square: one close button everywhere); white on
@@ -870,7 +871,7 @@ a.stop-row:active::before,
 
 .stop-title h2 {
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 28px; /* the stop's name is the sheet's main content, so it stays larger than other sheet titles */
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -1018,7 +1019,7 @@ a.stop-row:active::before,
   letter-spacing: -0.01em;
 }
 
-/* "Favoris" + "Modifier" / "OK". */
+/* "Favoris" + "Modifier" / "Terminé". */
 .favourites-head {
   display: flex;
   align-items: center;
@@ -1976,15 +1977,8 @@ a.stop-row:focus-visible {
   gap: 8px;
 }
 
-.settings-section-title {
-  margin: 0 4px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
 .settings-note {
-  margin: 0 4px;
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
 }
@@ -2184,10 +2178,6 @@ div.info-card {
   .modal-grab,
   .modal-panel::after {
     display: none;
-  }
-
-  .modal-title {
-    font-size: 18px;
   }
 
   .modal-head {
@@ -2480,7 +2470,7 @@ div.info-card {
 
 .line-title h2 {
   font-family: var(--display);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.15;
@@ -3571,6 +3561,8 @@ button.soft-pill {
   margin: 0;
   font-size: 22px;
   font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4042,12 +4034,12 @@ a.poi-action {
 }
 
 /* "Lignes" / "Services" in the "Sur la carte" sheet: room above each group's title. */
-.modal-sheet .list-group + .settings-section-title {
+.modal-sheet .list-group + .section-title {
   margin-top: 14px;
 }
 
 /* …and a smaller gap between that title and its own list. */
-.modal-sheet .settings-section-title {
+.modal-sheet .section-title {
   margin-bottom: 6px;
 }
 
@@ -4440,12 +4432,12 @@ a.poi-action {
 }
 
 /* The sheet's grey titles already have their own spacing rule; here the section's gap does it. */
-.air-sheet .settings-section-title {
+.air-sheet .section-title {
   margin-bottom: 0;
 }
 
 .air-source {
-  margin: 0 4px;
+  margin: 0;
 }
 
 .air-days {
@@ -4645,7 +4637,7 @@ a.poi-action {
 }
 
 .account-section-aside {
-  margin: 0 4px;
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -5297,9 +5289,10 @@ a.poi-action {
 
 .follow-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 800;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
 }
 
 .follow-sub {

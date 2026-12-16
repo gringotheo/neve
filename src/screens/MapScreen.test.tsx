@@ -443,7 +443,7 @@ describe("map screen: favourites", () => {
     expect(await screen.findByRole("button", { name: "Modifier les favoris" })).toBeInTheDocument();
   });
 
-  it("edit mode: ↓ on ≡ moves a stop and says where, − removes at once, OK goes back", async () => {
+  it("edit mode: ↓ on ≡ moves a stop and says where, − removes at once, Terminé goes back", async () => {
     useFavorites.setState({ stops: ["SEM:GENVH", "SEM:GENCHAV"], lines: ["SEM:A"] });
     const user = userEvent.setup();
     renderMap();
@@ -451,7 +451,7 @@ describe("map screen: favourites", () => {
     // Only the list: no search field, no cards, no ★ lines.
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Mes lignes" })).toBeNull();
-    const ok = screen.getByRole("button", { name: "OK" });
+    const ok = screen.getByRole("button", { name: "Terminé" });
     expect(ok).toHaveFocus(); // the same button: focus stays
 
     const grip = await screen.findByRole("button", { name: "Déplacer Victor Hugo" });
@@ -469,7 +469,7 @@ describe("map screen: favourites", () => {
     expect(screen.getByRole("button", { name: "Retirer Victor Hugo" })).toHaveFocus();
     expect(screen.getByText("Chavant retiré des favoris")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "OK" }));
+    await user.click(screen.getByRole("button", { name: "Terminé" }));
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Modifier les favoris" })).toHaveFocus();
   });

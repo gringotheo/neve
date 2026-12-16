@@ -463,7 +463,7 @@ function HomeSheet({ onSearchingChange }: { onSearchingChange?: (searching: bool
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const addTile = useRef<HTMLButtonElement>(null);
-  // Home and edit mode are two trees: "Modifier" ⇄ "OK" keeps the focus by hand.
+  // Home and edit mode are two trees: "Modifier" ⇄ "Terminé" keeps the focus by hand.
   const refocus = useRef(false);
   useEffect(() => {
     if (!refocus.current) return;
@@ -600,7 +600,7 @@ function HomeSheet({ onSearchingChange }: { onSearchingChange?: (searching: bool
 }
 
 /**
- * "Favoris" + "Modifier" (from 1 favourite, 3B) or "OK" in edit mode: one button, so the
+ * "Favoris" + "Modifier" (from 1 favourite, 3B) or "Terminé" in edit mode: one button, so the
  * focus stays on it when the mode changes.
  */
 function FavouritesHead({

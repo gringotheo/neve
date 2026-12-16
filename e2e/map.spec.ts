@@ -741,7 +741,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 // Favourites edit mode: drag by ≡ in a real browser.
 for (const scheme of ["light", "dark"] as const) {
-  test(`favourites: drag by ≡ reorders, OK goes back (${scheme})`, async ({ page }) => {
+  test(`favourites: drag by ≡ reorders, Terminé goes back (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.addInitScript(() => {
       if (!sessionStorage.getItem("seeded")) {
@@ -764,7 +764,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 70, { steps: 8 });
     await page.mouse.up();
     await expect.poll(order).toEqual(["SEM:GENCHV", "SEM:GENVH"]);
-    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("button", { name: "Terminé" }).click();
     await expect(page.getByRole("button", { name: "Modifier les favoris" })).toBeVisible();
   });
 }

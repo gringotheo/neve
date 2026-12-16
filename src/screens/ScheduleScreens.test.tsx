@@ -265,7 +265,7 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
     expect(await axe(container.ownerDocument.body)).toHaveNoViolations();
   });
 
-  it("hour: an hour : minute wheel (spin buttons for the keyboard), then OK", async () => {
+  it("hour: an hour : minute wheel (spin buttons for the keyboard), then Terminé", async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 10, 19, 11), toFake: ["Date"] }); // the wheel and the timetable start from the clock
     try {
       const user = userEvent.setup();
@@ -281,7 +281,7 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
       minutes.focus();
       await user.keyboard("{Home}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
       expect(minutes).toHaveAttribute("aria-valuetext", "30");
-      await user.click(within(sheet).getByRole("button", { name: "OK" }));
+      await user.click(within(sheet).getByRole("button", { name: "Terminé" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.getByRole("button", { name: /Heure :\s?08:30/ })).toBeInTheDocument();
     } finally {

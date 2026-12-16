@@ -181,7 +181,7 @@ test("Itinéraire: arrive by 8:00 tomorrow, then by bike from the trip's 'Ou' li
   // The picker: Départ / Arrivée tabs over the wheel (P2).
   await page.getByRole("button", { name: /Heure\s*:\s*Départ/ }).click();
   await page.getByRole("dialog").getByRole("radio", { name: "Arrivée" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Terminé" }).click();
   await expect(page.getByRole("button", { name: /Heure\s*:\s*Arrivée/ })).toBeVisible();
   await page.evaluate(() => {
     const d = new Date(Date.now() + 86_400_000);

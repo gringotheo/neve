@@ -191,7 +191,7 @@ export const fr = {
     noneInTime: "Aucun départ à temps à pied",
     edit: "Modifier",
     editLabel: "Modifier les favoris",
-    done: "OK",
+    done: "Terminé",
     remove: "Retirer {{name}}",
     move: "Déplacer {{name}}",
     moveHint: "Flèches haut et bas pour déplacer",
@@ -310,7 +310,7 @@ export const fr = {
     nextMonth: "Mois suivant",
     hours: "Heures",
     minutes: "Minutes",
-    ok: "OK",
+    ok: "Terminé",
     noTrips: "Pas de passage à cette heure-là.",
   },
   tickets: {

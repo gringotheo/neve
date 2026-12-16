@@ -82,7 +82,7 @@ export function LayersSheet() {
         <LayersIcon size={20} />
       </button>
       <ModalSheet open={open} onClose={() => setOpen(false)} title={t("layers.title")} closeLabel={t("layers.close")}>
-        <h3 className="settings-section-title" id={linesHeading}>
+        <h3 className="section-title" id={linesHeading}>
           {t("layers.linesGroup")}
         </h3>
         <ListGroup labelledBy={linesHeading}>
@@ -103,7 +103,7 @@ export function LayersSheet() {
             />
           ))}
         </ListGroup>
-        <h3 className="settings-section-title" id={servicesHeading}>
+        <h3 className="section-title" id={servicesHeading}>
           {t("layers.servicesGroup")}
         </h3>
         <ListGroup labelledBy={servicesHeading}>
@@ -117,7 +117,7 @@ export function LayersSheet() {
           ))}
         </ListGroup>
         {/* Road traffic (lines) and webcams. */}
-        <h3 className="settings-section-title" id={routeHeading}>
+        <h3 className="section-title" id={routeHeading}>
           {t("layers.routeGroup")}
         </h3>
         <ListGroup labelledBy={routeHeading}>

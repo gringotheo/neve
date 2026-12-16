@@ -185,7 +185,7 @@ interface TimeProps {
   onPick: (minutes: number) => void;
   /**
    * Itinéraire: Départ / Arrivée tabs over the wheel and a "Maintenant"
-   * line; OK gives the kind with the minutes. Horaires leaves it out and keeps the plain wheel.
+   * line; "Terminé" gives the kind with the minutes. Horaires leaves it out and keeps the plain wheel.
    */
   trip?: {
     kind: TripKind;
@@ -195,7 +195,7 @@ interface TimeProps {
   };
 }
 
-/** Hour : minute wheel (5-minute steps) in a small sheet, then OK. */
+/** Hour : minute wheel (5-minute steps) in a small sheet, then "Terminé". */
 export function TimeSheet({ open, value, onClose, onPick, trip }: TimeProps) {
   const { t } = useTranslation();
   // A fresh wheel each time it opens, starting on the shown time.

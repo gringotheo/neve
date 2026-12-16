@@ -31,7 +31,7 @@ function Section({ title, children }: { title: string; children: (headingId: str
   const id = useId();
   return (
     <section className="settings-section" aria-labelledby={id}>
-      <h2 id={id} className="settings-section-title">
+      <h2 id={id} className="section-title">
         {title}
       </h2>
       {children(id)}

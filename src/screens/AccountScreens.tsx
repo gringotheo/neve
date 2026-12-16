@@ -216,7 +216,7 @@ function Section({ title, children, aside }: { title: string; children: (id: str
   return (
     <section className="settings-section" aria-labelledby={id}>
       <div className="account-section-head">
-        <h2 id={id} className="settings-section-title">
+        <h2 id={id} className="section-title">
           {title}
         </h2>
         {aside && (

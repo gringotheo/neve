@@ -461,7 +461,7 @@ describe("Itinéraire: when and how", () => {
       .filter((u) => u.includes("/routers/default/plan"))
       .reverse()[0];
 
-  it("arrive by: chosen in the hour picker (Départ / Arrivée, OK); 'Maintenant' there goes back to now", async () => {
+  it("arrive by: chosen in the hour picker (Départ / Arrivée, Terminé); 'Maintenant' there goes back to now", async () => {
     const fetchMock = vi.fn(apiFetch());
     vi.stubGlobal("fetch", fetchMock);
     useTrip.setState({ from: VICTOR_HUGO, to: BU, when: { kind: "now" } });
@@ -473,7 +473,7 @@ describe("Itinéraire: when and how", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("button", { name: "Maintenant" })).toHaveAttribute("aria-pressed", "true");
     await user.click(within(dialog).getByRole("radio", { name: "Arrivée" }));
-    await user.click(within(dialog).getByRole("button", { name: "OK" }));
+    await user.click(within(dialog).getByRole("button", { name: "Terminé" }));
     await waitFor(() => expect(lastPlanUrl(fetchMock)).toMatch(/arriveBy=true/));
     expect(lastPlanUrl(fetchMock)).toMatch(/date=\d{4}-\d{2}-\d{2}&time=\d{2}%3A\d{2}/);
     expect(await screen.findByRole("button", { name: /Heure\s*:\s*Arrivée \d{2}:\d{2}/ })).toBeInTheDocument();

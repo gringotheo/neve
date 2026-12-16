@@ -85,7 +85,7 @@ function AirSection({ title, children }: { title: string; children: ReactNode })
   const id = useId();
   return (
     <section className="air-section" aria-labelledby={id}>
-      <h3 className="settings-section-title" id={id}>
+      <h3 className="section-title" id={id}>
         {title}
       </h3>
       <ul className="list-group air-list">{children}</ul>
@@ -107,7 +107,7 @@ function Forecast({ text }: { text: string }) {
   }, [text, open]);
   return (
     <section className="air-section" aria-labelledby={id}>
-      <h3 className="settings-section-title" id={id}>
+      <h3 className="section-title" id={id}>
         {t("air.forecast")}
       </h3>
       <div className="air-card">
