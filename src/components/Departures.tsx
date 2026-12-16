@@ -109,7 +109,7 @@ export function StopDepartures({
   const { t } = useTranslation();
   const cascade = useFirstShow(`stop:${stopCode}`);
   return (
-    <ul className="stop-rows" aria-label={label} data-cascade={cascade || undefined}>
+    <ul className="stop-rows" data-block="stop-rows" aria-label={label} data-cascade={cascade || undefined}>
       {groups.flatMap((g) =>
         g.directions.map((d) => {
           const [next, then] = d.times;

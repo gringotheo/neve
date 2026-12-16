@@ -280,14 +280,28 @@
 /* ---------- Pressed state: Motion B "joueur" squash ---------- */
 button,
 a.primary-button,
+a.badge-link,
+a.icon-button,
+a.map-settings,
+a.text-button,
+a.account-external,
 .interactive,
 .tab {
   transition: transform var(--dur-quick) var(--ease-out), background-color var(--dur-quick) var(--ease-out);
 }
 
-/* `a.primary-button`: a link drawn as a button (Titres' Valider / Contrôle) squashes like one. */
-button:active:not(:disabled),
+/* Links drawn as buttons squash like one: `a.primary-button` (Titres' Valider / Contrôle), the
+   round back links (`a.icon-button`), the map's gear (`a.map-settings`), `a.text-button` and
+   `a.account-external`. Line logos are links too: they squash like a button. The rows and cards
+   of scrolling lists that are buttons are left out here (see "Pressing a row of a scrolling
+   list"): overriding `animation` on :active instead would restart their cascade on release. */
+button:active:not(:disabled):not(.result, .trip-card, .tile, .air-row, .rail-link, .step-via-toggle, .poi-near-row, .list-row-inner, .map-button),
 a.primary-button:active,
+a.badge-link:active,
+a.icon-button:active,
+a.map-settings:active,
+a.text-button:active,
+a.account-external:active,
 .tab:active {
   animation: squash var(--dur-normal) var(--ease-out) both;
 }
@@ -300,11 +314,9 @@ a.primary-button:active,
 }
 
 /* Rows and the map-button block are clipped by their rounded group: they highlight instead of
-   squashing, and their focus ring sits inside. */
+   squashing (left out of the squash rule above), and their focus ring sits inside. */
 .list-row-inner.interactive:active,
 .map-button:active:not(:disabled) {
-  animation: none;
-  transform: none;
   background: var(--pressed);
 }
 
@@ -316,6 +328,9 @@ a.primary-button:active,
    release. A layer (::before), not the row's background, so dividers stay straight. */
 .result,
 .trip-card,
+.tile,
+button.air-row,
+a.home-alert,
 a.stop-row,
 .rail-link,
 .line-row,
@@ -325,18 +340,11 @@ a.stop-row,
   isolation: isolate;
 }
 
-/* `:not(:disabled)` so this outranks `button:active:not(:disabled)` (the squash): with `.result:active`
-   alone the squash still won on button rows (they popped on the iPhone). */
-.result:active:not(:disabled),
-.trip-card:active:not(:disabled),
-.rail-link:active:not(:disabled),
-.step-via-toggle:active:not(:disabled) {
-  animation: none;
-  transform: none;
-}
-
 .result::before,
 .trip-card::before,
+.tile::before,
+button.air-row::before,
+a.home-alert::before,
 a.stop-row::before,
 .rail-link::before,
 .line-row::before,
@@ -361,8 +369,12 @@ a.stop-row::before,
   inset: 4px -8px;
 }
 
-.trip-card::before {
-  border-radius: 18px;
+/* Home cards are pressed like trip cards: same card corners. */
+.trip-card::before,
+.tile::before,
+button.air-row::before,
+a.home-alert::before {
+  border-radius: var(--radius-card);
 }
 
 /* A line's stops: the grey starts right of the coloured line (18 px dot column + gap), so the
@@ -372,7 +384,7 @@ a.stop-row::before,
 }
 
 .line-row::before {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
 }
 
 /* "2 arrêts · 4 min ⌄" in a trip's steps: it squashed like a lone button and read as a buggy
@@ -384,6 +396,9 @@ a.stop-row::before,
 
 .result:active:not(:disabled)::before,
 .trip-card:active::before,
+.tile:active::before,
+button.air-row:active::before,
+a.home-alert:active::before,
 a.stop-row:active::before,
 .rail-link:active::before,
 .line-row:active::before,
@@ -476,7 +491,7 @@ a.stop-row:active::before,
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
   overflow: hidden;
 }
@@ -485,8 +500,10 @@ a.stop-row:active::before,
   border-top: 1px solid var(--line);
 }
 
-.list-group > li {
-  animation: cascade-in var(--dur-normal) var(--ease-out) backwards;
+/* Rows cascade in only the first time a group shows on its page (motion rule 3, `useFirstShow`),
+   with the same curve as the other lists. */
+.list-group[data-cascade] > li {
+  animation: cascade-in var(--dur-normal) var(--ease-spring) backwards;
 }
 
 .list-group > li:nth-child(1) { animation-delay: 0ms; }
@@ -937,6 +954,7 @@ a.stop-row:active::before,
 
 /* A section title with a note on its right ("Mes titres" … "Hors ligne, données de 14:32"). */
 .section-title-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -944,7 +962,12 @@ a.stop-row:active::before,
 }
 
 .saved-note {
-  margin: 4px 0 0;
+  /* Out of the row's height: the note appearing (offline) must not push the page down 4 px. */
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -960,6 +983,11 @@ a.stop-row:active::before,
 
 .settings-section[data-offline] .list-row-leading {
   opacity: 0.6;
+}
+
+/* The chevron's slot stays (the subtitle wraps at the same place), the arrow itself goes. */
+.settings-section[data-offline] .list-row-trailing {
+  visibility: hidden;
 }
 
 .saved-note strong {
@@ -1035,15 +1063,15 @@ a.stop-row:active::before,
 }
 
 .fav-edit-row:first-child {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
 
 .fav-edit-row:last-child {
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
 }
 
 .fav-edit-row:only-child {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
 }
 
 /* The divider is a layer, not a border: it moves with its row while another is dragged. */
@@ -1063,7 +1091,7 @@ a.stop-row:active::before,
 
 .fav-edit .fav-edit-row[data-lifted] {
   z-index: 2;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
   box-shadow: var(--shadow-float);
   transition: none;
@@ -1137,7 +1165,7 @@ a.stop-row:active::before,
   display: flex;
   flex-direction: column;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--text);
   text-decoration: none;
@@ -1248,24 +1276,25 @@ a.stop-row:active::before,
   text-align: left;
   text-decoration: none;
   font-size: 16px;
-  animation: cascade-in var(--dur-normal) var(--ease-out) backwards;
+  animation: cascade-in var(--dur-normal) var(--ease-spring) backwards;
 }
 
 .result-list li:nth-child(1) .result { animation-delay: 0ms; }
-.result-list li:nth-child(2) .result { animation-delay: 50ms; }
-.result-list li:nth-child(3) .result { animation-delay: 100ms; }
-.result-list li:nth-child(4) .result { animation-delay: 150ms; }
-.result-list li:nth-child(5) .result { animation-delay: 200ms; }
-.result-list li:nth-child(n+6) .result { animation-delay: 250ms; }
+.result-list li:nth-child(2) .result { animation-delay: 70ms; } /* kit-allow: stagger step */
+.result-list li:nth-child(3) .result { animation-delay: 140ms; } /* kit-allow: stagger step */
+.result-list li:nth-child(4) .result { animation-delay: 210ms; } /* kit-allow: stagger step */
+.result-list li:nth-child(5) .result { animation-delay: 280ms; } /* kit-allow: stagger step */
+.result-list li:nth-child(n+6) .result { animation-delay: 280ms; } /* kit-allow: stagger step */
 
 .result-list li:last-child .result {
   border-bottom: 0;
 }
 
-/* Itinéraire's From / To results change with every letter: each new row replayed the cascade,
-   so the list faded out and back while typing (motion rule 3:
+/* Search results (Itinéraire's From / To, the map's search) change with every letter: each new
+   row replayed the cascade, so the list faded out and back while typing (motion rule 3:
    never animate a swap). They appear at once. */
-.route-results .result {
+.route-results .result,
+.search-results .result {
   animation: none;
 }
 
@@ -1589,7 +1618,7 @@ mark.match {
 .stop-rows > li:nth-child(3) .stop-row { animation-delay: 140ms; }
 .stop-rows > li:nth-child(4) .stop-row { animation-delay: 210ms; }
 .stop-rows > li:nth-child(5) .stop-row { animation-delay: 280ms; }
-.stop-rows > li:nth-child(n+6) .stop-row { animation-delay: 350ms; }
+.stop-rows > li:nth-child(n+6) .stop-row { animation-delay: 280ms; } /* kit-allow: stagger step */
 
 /* A row is a link to its line: no underline, highlight on press, ring drawn inside (the list
    scrolls: an outside ring would be cut). */
@@ -1634,6 +1663,9 @@ a.stop-row:focus-visible {
 .stop-row .wait {
   font-size: 21px;
   font-weight: 800;
+  /* One line height for minutes and "À l'approche" (14 px): a live refresh swapping one for the
+     other must not change the row's height (it was 10 px). */
+  line-height: 30px;
 }
 
 .stop-row .wait[data-kind="now"] {
@@ -1779,7 +1811,7 @@ a.stop-row:focus-visible {
 /* Empty state for a screen that isn't built yet. */
 .empty-card {
   padding: 28px 22px 22px;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-card);
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -1913,27 +1945,6 @@ a.stop-row:focus-visible {
   color: var(--muted);
 }
 
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 0 16px;
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.list-row-label {
-  flex: 1;
-}
-
-.list-row svg:last-child {
-  color: var(--muted);
-}
-
 /* ---------- Settings ---------- */
 .settings {
   gap: 22px;
@@ -1995,7 +2006,7 @@ a.stop-row:focus-visible {
 .info-card {
   margin: 0;
   padding: 16px 16px 16px 34px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -2165,7 +2176,7 @@ div.info-card {
     width: 360px;
     max-height: calc(100% - 32px);
     padding: 14px 14px 16px;
-    border-radius: 18px;
+    border-radius: var(--radius-sheet);
     box-shadow: var(--shadow-panel);
     animation: pop-in var(--dur-quick) var(--ease-out) backwards;
   }
@@ -2344,10 +2355,14 @@ div.info-card {
   gap: 12px;
   min-height: 56px;
   padding: 10px 14px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--warn-soft);
   color: var(--text);
   text-decoration: none;
+  /* Arrives only the first time home shows (motion rule 3): see [data-cascade]. */
+}
+
+.home-alert[data-cascade] {
   animation: toast-in-place var(--dur-normal) var(--ease-spring) backwards;
 }
 
@@ -2738,7 +2753,7 @@ button.soft-pill {
   gap: 12px;
   min-height: 56px;
   padding: 10px 12px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -2874,7 +2889,7 @@ button.soft-pill {
 }
 
 .table-card {
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--surface);
   padding: 2px 12px;
 }
@@ -3370,7 +3385,7 @@ button.soft-pill {
   gap: 9px;
   padding: 14px 16px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -3783,7 +3798,7 @@ button.soft-pill {
   align-items: baseline;
   gap: 4px 10px;
   padding: 14px 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--accent-soft);
 }
 
@@ -4084,7 +4099,7 @@ a.poi-action {
   position: relative;
   isolation: isolate;
   padding: 18px;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-card);
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -4290,7 +4305,7 @@ a.poi-action {
 /* A trip in progress: the teal card on top of the ticket. */
 .ticket-ride {
   padding: 20px;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-card);
   background: var(--accent);
   color: var(--accent-contrast);
   display: flex;
@@ -4373,7 +4388,7 @@ a.poi-action {
   align-items: center;
   gap: 12px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--text);
   text-align: left;
@@ -4468,7 +4483,7 @@ a.poi-action {
   flex-direction: column;
   gap: 2px;
   padding: 12px 16px 2px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -4544,7 +4559,7 @@ a.poi-action {
   align-items: center;
   gap: 12px;
   padding: 16px;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -5025,7 +5040,7 @@ a.poi-action {
   align-items: center;
   gap: 12px;
   padding: 12px 16px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
   font-size: 14px;
   line-height: 1.4;
@@ -5041,7 +5056,7 @@ a.poi-action {
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -5148,8 +5163,10 @@ a.poi-action {
 }
 
 .skeleton-inline {
+  /* Inline in the subtitle's line box, so the row is as tall as with its text. */
+  display: inline-block;
+  vertical-align: middle;
   width: 7em;
-  margin: 4px 0 2px;
 }
 
 /* Shaped placeholders (1a–1d): each copies the box it stands for. */
@@ -5169,14 +5186,14 @@ a.poi-action {
 .skeleton-trip {
   gap: 9px; /* .trip-card */
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--bg);
 }
 
 .skeleton-ticket {
   gap: 14px; /* .ticket-card */
   padding: 18px;
-  border-radius: var(--radius-sheet);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -5202,14 +5219,30 @@ a.poi-action {
   height: 22px;
 }
 
-.skeleton-bar {
-  height: 6px;
-  border-radius: 3px;
+/* A bar standing in for a word, inside the real text's line: the line box keeps the text's height. */
+.skeleton-word {
+  display: inline-block;
+  height: 0.7em;
+  vertical-align: middle;
+}
+
+/* The line badge of the last validation (TicketLineBadge's default size). */
+.skeleton-ticket-badge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+/* The ticket's own button (height, radius, flex) as a grey block. */
+.skeleton-action {
+  background: var(--line);
+  animation: skeleton-pulse calc(var(--dur-sheet) * 2) var(--ease-out) infinite alternate;
 }
 
 .skeleton-group {
   padding: 0 16px; /* .list-group's box */
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -317,6 +317,11 @@ describe("Itinéraire: the trips", () => {
 
 describe("Itinéraire: a trip asked before the network went", () => {
   it("says when its times are from instead of counting down to them", async () => {
+    // A fixed midday clock: just after midnight a copy from 10 min ago is "yesterday" and reads
+    // "Horaires du …" instead. Only the date is faked: timers stay real for the screens.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-19T11:00:00Z"));
+    onTestFinished(() => void vi.useRealTimers());
     const savedAt = Date.now() - 10 * 60_000;
     const ok = apiFetch({ "/routers/default/index/routes": [...ROUTES, TRAM_B] });
     vi.stubGlobal(

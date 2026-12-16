@@ -8,9 +8,11 @@ import "./i18n";
 import App from "./App";
 import { queryClient } from "./lib/queryClient";
 import { prefetchDisruptions } from "./hooks/useDisruptions";
+import { saveDayDataOnFirstInstall } from "./lib/saveForOffline";
 
 // Started with the app, alongside the map code and data.
 void prefetchDisruptions(queryClient);
+saveDayDataOnFirstInstall(queryClient);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

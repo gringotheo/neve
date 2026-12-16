@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SkeletonRows } from "../components/Skeleton";
 import { usePageSetup } from "../hooks/usePageSetup";
 import { useRoutes, useShapeRules } from "../hooks/useNetwork";
+import { useReloadWhenBack } from "../hooks/useRetryWhenBack";
 import { useDisruptions } from "../hooks/useDisruptions";
 import { useDirectionNames, useTimetable } from "../hooks/useTimetable";
 import { useFavorites } from "../store/favorites";
@@ -19,7 +20,7 @@ import { badgeText } from "../lib/lineBadge";
 import { compareRoutes, shapeFor } from "../lib/lineGroups";
 import { searchLines } from "../lib/search";
 import { addDays, clockOf, fromWallMs, nowWall, timeAt, wallMs, type Wall } from "../lib/timetable";
-import { fetchDayEnd, fetchDayStart, fetchLater } from "../api/client";
+import { fetchDayEnd, fetchDayStart, fetchLater, isNetworkTrouble } from "../api/client";
 import type { Route } from "../api/types";
 
 /** The badge of a line, in its official shape, with ⚠ when disrupted (also home's "Mes lignes"). */
@@ -62,6 +63,8 @@ const SECTIONS = [
   { key: "flexo", types: ["FLEXO"] },
 ] as const;
 
+const ROUTE_KEYS = [["routes"]] as const;
+
 /** Horaires tab, step 1: pick a line (search, my lines, every tram / Chrono / Proximo / Flexo). */
 /**
  * The Horaires tab's list of lines: search, Mes lignes, then every line by kind. A page on a
@@ -72,6 +75,8 @@ export function ScheduleScreen({ onSearchingChange }: { onSearchingChange?: (sea
   const { t } = useTranslation();
   usePageSetup(t("schedule.title"));
   const routes = useRoutes();
+  // No line list for lack of network: it loads again by itself once the network is back.
+  useReloadWhenBack(ROUTE_KEYS, routes.isError && isNetworkTrouble(routes.error));
   const favourites = useFavorites((s) => s.lines);
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
@@ -116,6 +121,15 @@ export function ScheduleScreen({ onSearchingChange }: { onSearchingChange?: (sea
           )}
         </div>
       </div>
+
+      {routes.isError && !routes.data && (
+        <div className="stop-error">
+          <p className="error-text">{t("map.linesError")}</p>
+          <button type="button" className="text-button" onClick={() => void routes.refetch()}>
+            {t("stop.retry")}
+          </button>
+        </div>
+      )}
 
       {typed ? (
         <section aria-labelledby={ids.results}>

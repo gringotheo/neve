@@ -57,3 +57,38 @@ describe("ListGroup / ListRow", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("grouped list rows arriving", () => {
+  it("cascade the first time the group shows on its page, not when coming back to it", () => {
+    const group = () => (
+      <MemoryRouter>
+        <ListGroup label="Mon compte, une fois">
+          <ListRow title="Profil" />
+        </ListGroup>
+      </MemoryRouter>
+    );
+    const first = render(group());
+    expect(screen.getByRole("list")).toHaveAttribute("data-cascade");
+    first.unmount();
+    render(group());
+    expect(screen.getByRole("list")).not.toHaveAttribute("data-cascade");
+  });
+});
+
+describe("grouped list rows coming back", () => {
+  it("don't cascade again when the heading's id changed on the way back (React gives new ids)", () => {
+    const group = (id: string) => (
+      <MemoryRouter>
+        <h2 id={id}>Mon compte</h2>
+        <ListGroup labelledBy={id}>
+          <ListRow title="Profil" />
+        </ListGroup>
+      </MemoryRouter>
+    );
+    const first = render(group("_r_0_"));
+    expect(screen.getByRole("list")).toHaveAttribute("data-cascade");
+    first.unmount();
+    render(group("_r_13_"));
+    expect(screen.getByRole("list")).not.toHaveAttribute("data-cascade");
+  });
+});

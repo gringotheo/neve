@@ -179,31 +179,43 @@ describe("Titres without network", () => {
     expect(saved.tickets[0]).not.toHaveProperty("payload");
   });
 
-  it("shows the kept pass with how old it is, and one line for the account instead of six errors", async () => {
+  it("shows the kept pass, says \"Hors ligne\" once, and greys the account rows instead of six errors", async () => {
     vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
     signedInWith([]);
     saveTickets([AIRWEB_PASS], Date.parse("2026-11-19T09:30:00Z"));
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
     renderApp("/titres");
     expect(await screen.findByRole("link", { name: "18-64 ans 30 Jours" })).toBeInTheDocument();
-    expect(screen.getByText(/données de 10:30/).closest("p")).toHaveTextContent("Hors ligne, données de 10:30");
-    // Every account row stays, greyed and not a link, "Hors ligne" beside its title.
+    // Said once, beside "Mes titres": no time (the pass shows its own dates).
+    expect(screen.getByText("Hors ligne").closest("p")).toHaveTextContent(/^Hors ligne$/);
+    // Every account row stays, greyed and not a link.
     const account = (await screen.findByRole("heading", { name: "Mon compte" })).closest("section")!;
-    await within(account as HTMLElement).findByText("Hors ligne");
+    expect(account).toHaveAttribute("data-offline");
+    expect(screen.getAllByText("Hors ligne")).toHaveLength(1);
     for (const name of ["Mes achats", "Réductions", "Sur-Mesure", "Services", "Paiement"])
       expect(within(account as HTMLElement).getByText(name)).toBeInTheDocument();
     expect(within(account as HTMLElement).queryAllByRole("link")).toHaveLength(0);
     expect(screen.queryByText("Impossible de charger.")).toBeNull();
   });
 
-  it("the list still in memory says how old it is as soon as the network goes, and un-greys when it's back", async () => {
+  it("the list still in memory says \"Hors ligne\" as soon as the network goes, and un-greys when it's back", async () => {
     vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
     signedInWith([AIRWEB_PASS]);
+    // M's account server answers too (nothing due): the whole app is online.
+    const others = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes("pmgback")
+          ? Promise.resolve(new Response(JSON.stringify({ message: "Bills not found" }), { status: 404 }))
+          : others(input)
+      )
+    );
     renderApp("/titres");
     await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
-    expect(screen.queryByText(/données de/)).toBeNull();
+    expect(screen.queryByText("Hors ligne")).toBeNull();
     act(() => noteNoNetwork());
-    expect(await screen.findByText(/données de 11:00/)).toBeInTheDocument();
+    expect(await screen.findAllByText("Hors ligne")).toHaveLength(1);
     // The account rows loaded before go grey too: no page where a change can't be saved.
     const account = screen.getByRole("heading", { name: "Mon compte" }).closest("section")!;
     expect(account).toHaveAttribute("data-offline");

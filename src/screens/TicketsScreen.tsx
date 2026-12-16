@@ -6,7 +6,6 @@ import { AccountRows, EditOnM, SignInScreen } from "./AccountScreens";
 import { usePageSetup } from "../hooks/usePageSetup";
 import { useSession } from "../hooks/useSession";
 import { ticketsSavedAt, useTickets } from "../hooks/useTickets";
-import { savedWhen } from "../lib/savedAt";
 import { useConnection } from "../store/connection";
 import { useNowSeconds } from "../hooks/useDepartures";
 import { AuthError, handleCallback, login, logout } from "../auth/keycloak";
@@ -45,8 +44,9 @@ function TicketList() {
   const { t } = useTranslation();
   usePageSetup(t("account.title"));
   const { list, now, query } = useSummaries();
-  // Offline, the list says how old it is, whether it was read back from the device or is still
-  // in memory from before the network went.
+  // Offline, "Hors ligne" beside the title, whether the list was read back from the device or is
+  // still in memory from before the network went. Once on the page: the account rows below say
+  // nothing more, they are greyed.
   const offline = useConnection((st) => st.offline);
   // Cards cascade in the first time only; back from a ticket, they're just there.
   const cascade = useFirstShow("tickets");
@@ -61,7 +61,7 @@ function TicketList() {
           <h2 id="tickets-title" className="section-title">
             {t("tickets.title")}
           </h2>
-          <SavedNote at={ticketsSavedAt(query.data) ?? (offline && query.data ? query.dataUpdatedAt : undefined)} />
+          {(offline || ticketsSavedAt(query.data) !== undefined) && <OfflineNote />}
         </div>
         {list === undefined ? (
           <TicketsLoadState error={query.isError} retry={() => void query.refetch()} />
@@ -89,17 +89,13 @@ function TicketList() {
   );
 }
 
-/** "Hors ligne, données de 14:32" beside "Mes titres": the list is the copy kept on the device. */
-function SavedNote({ at }: { at: number | undefined }) {
-  const { t, i18n } = useTranslation();
-  if (at === undefined) return null;
-  const when = savedWhen(at, Date.now(), i18n.language);
+/** "Hors ligne" beside "Mes titres", the one offline note of the page. */
+function OfflineNote() {
+  const { t } = useTranslation();
   return (
     <p className="saved-note" role="status">
       <OfflineIcon size={16} />
-      <span>
-        <strong>{t("map.offline")}</strong>, {t("tickets.offlineNote", { time: when.date ? `${when.date} ${when.time}` : when.time })}
-      </span>
+      <strong>{t("map.offline")}</strong>
     </p>
   );
 }

@@ -853,10 +853,11 @@ function FavouriteAlert({ code }: { code: string }) {
   const all = useDisruptionsFor(sorted.map((r) => r.id));
   const name = stops.data?.find((s) => s.code === code)?.name ?? "";
   const alerts = useMemo(() => rankForStop(all, name).near, [all, name]);
+  const cascade = useFirstShow(`home-alert:${code}`);
   if (!alerts.length) return null;
   const hit = sorted.filter((r) => alerts.some((a) => a.routeIds.includes(r.id)));
   return (
-    <Link to={{ pathname: "/", search: `?${createSearchParams({ arret: code })}` }} className="home-alert">
+    <Link to={{ pathname: "/", search: `?${createSearchParams({ arret: code })}` }} className="home-alert" data-cascade={cascade || undefined}>
       <WarnIcon />
       <span className="home-alert-text">
         <span className="home-alert-title">

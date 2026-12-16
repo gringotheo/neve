@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SkeletonRows } from "../components/Skeleton";
 import { useShapeRules, useStopRoutes, useStops } from "../hooks/useNetwork";
 import { useDepartures } from "../hooks/useDepartures";
 import { useFavorites } from "../store/favorites";
-import { BackIcon, BusIcon, CloseIcon, NavigateIcon, StarIcon, TrainIcon, TramIcon } from "../components/Icons";
+import { StarButton } from "../components/StarButton";
+import { BackIcon, BusIcon, CloseIcon, NavigateIcon, TrainIcon, TramIcon } from "../components/Icons";
 import { useNavigate } from "react-router-dom";
 import { useTrip } from "../store/trip";
 import { StopDepartures } from "../components/Departures";
@@ -16,7 +17,6 @@ import { groupByLine } from "../lib/departures";
 import { badgeText } from "../lib/lineBadge";
 import { compareRoutes, shapeFor } from "../lib/lineGroups";
 import type { Route } from "../api/types";
-import { DUR } from "../lib/motion";
 
 interface Props {
   code: string;
@@ -92,14 +92,6 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const alerts = useStopAlerts(code, filtered ? onlyLine : null);
   const favourite = useFavorites((s) => s.stops.includes(code));
   const toggleFavourite = useFavorites((s) => s.toggleStop);
-  const [burst, setBurst] = useState(false);
-  const onToggle = useCallback(() => {
-    toggleFavourite(code);
-    if (!favourite) {
-      setBurst(true);
-      setTimeout(() => setBurst(false), DUR.normal);
-    }
-  }, [code, favourite, toggleFavourite]);
 
   const stop = useMemo(() => stops.data?.find((s) => s.code === code), [stops.data, code]);
   const navigate = useNavigate();
@@ -140,16 +132,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
             <NavigateIcon size={20} />
           </button>
         )}
-        <button
-          type="button"
-          className="icon-button soft star-button"
-          aria-label={t("stop.favourite")}
-          aria-pressed={favourite}
-          data-burst={burst || undefined}
-          onClick={onToggle}
-        >
-          <StarIcon size={21} filled={favourite} />
-        </button>
+        <StarButton label={t("stop.favourite")} on={favourite} onToggle={() => toggleFavourite(code)} />
         {!onBack && (
           <button type="button" className="icon-button soft" aria-label={t("stop.close")} onClick={onClose}>
             <CloseIcon size={20} />

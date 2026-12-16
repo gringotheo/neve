@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { airwebFetch, PmgError } from "../auth/pmg";
-import { AuthError } from "../auth/keycloak";
+import { airwebFetch } from "../auth/pmg";
 import type { AirwebTicket } from "../api/types";
 import { readSavedTickets, saveTickets } from "../lib/savedTickets";
 import { noteNoNetwork } from "../store/connection";
 import { useSession } from "./useSession";
+import { noNetwork, useRetryWhenBack } from "./useRetryWhenBack";
 
 const savedAts = new WeakMap<AirwebTicket[], number>();
 
@@ -13,18 +13,13 @@ export function ticketsSavedAt(list: AirwebTicket[] | undefined): number | undef
   return list ? savedAts.get(list) : undefined;
 }
 
-/** No answer at all (offline, or the session couldn't be renewed for lack of network). */
-function noNetwork(e: unknown): boolean {
-  return (e instanceof PmgError && e.status === 0) || (e instanceof AuthError && e.kind === "failed");
-}
-
 /**
  * The signed-in user's tickets from Airweb (M's ticketing provider). The last list is kept on
  * the device (`lib/savedTickets`) and shown when there is no network.
  */
 export function useTickets() {
   const signedIn = useSession();
-  return useQuery({
+  const query = useQuery({
     queryKey: ["airweb", "tickets"],
     queryFn: async () => {
       try {
@@ -43,5 +38,8 @@ export function useTickets() {
     enabled: signedIn,
     staleTime: 30_000,
   });
+  // The kept copy (and its "Hors ligne" note) gives way to the live list once the network is back.
+  useRetryWhenBack(ticketsSavedAt(query.data) !== undefined, query.refetch);
+  return query;
 }
 

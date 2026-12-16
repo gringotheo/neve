@@ -1,5 +1,6 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { useFirstShow } from "../hooks/useFirstShow";
 
 // Inside a radio group the <ul>/<li> list roles are dropped (a radiogroup can't be a list).
 const InRadioGroup = createContext(false);
@@ -13,12 +14,19 @@ interface GroupProps {
   role?: "radiogroup";
 }
 
-/** Inset grouped list: a white card of rows with hairline dividers. */
+/**
+ * Inset grouped list: a white card of rows with hairline dividers. Its rows cascade in only the
+ * first time this group shows on this page, like the other lists; back to it, they are just there.
+ */
 export function ListGroup({ children, label, labelledBy, role }: GroupProps) {
+  // Keyed by page and visible label: a `labelledBy` id is new after each navigation (React's useId).
+  const page = typeof window === "undefined" ? "" : window.location.pathname;
+  const cascade = useFirstShow(`list-group:${page}:${label ?? ""}`);
   return (
     <InRadioGroup.Provider value={role === "radiogroup"}>
       <ul
         className="list-group"
+        data-cascade={cascade || undefined}
         role={role}
         aria-label={labelledBy ? undefined : label}
         aria-labelledby={labelledBy}

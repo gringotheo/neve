@@ -34,7 +34,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.screenshot({ path: `test-results/offline-map-${scheme}.png` });
   });
 
-  test(`Compte: the kept pass, how old it is, the account rows greyed (${scheme})`, async ({ page }) => {
+  test(`Compte: the kept pass, "Hors ligne" once, the account rows greyed (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.clock.setFixedTime(new Date("2026-11-05T13:32:00Z"));
     await mockAccount(page, [AIRWEB_PASS]);
@@ -45,9 +45,10 @@ for (const scheme of ["light", "dark"] as const) {
     await page.route(/airweb\.fr|pmgback\.mobilites-m\.fr|data\.mobilites-m\.fr/, (route) => route.abort("internetdisconnected"));
     await page.reload();
     await expect(page.getByRole("link", { name: "18-64 ans 30 Jours", exact: true })).toBeVisible();
-    await expect(page.locator(".saved-note").first()).toHaveText("Hors ligne, données de 14:32");
+    await expect(page.locator(".saved-note")).toHaveText("Hors ligne");
     const account = page.locator("section[data-offline]");
-    await expect(account.getByText("Hors ligne")).toBeVisible();
+    await expect(account).toBeVisible();
+    await expect(account.getByText("Hors ligne")).toHaveCount(0);
     await expect(account.getByText("Paiement")).toBeVisible();
     await expect(account.getByRole("link")).toHaveCount(0);
     await expect(page.getByText("Impossible de charger.")).toHaveCount(0);
@@ -55,3 +56,61 @@ for (const scheme of ["light", "dark"] as const) {
     await page.screenshot({ path: `test-results/offline-account-${scheme}.png`, fullPage: true });
   });
 }
+
+test("Compte: once the network is back, the offline note goes and the account rows open again", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockAccount(page, [AIRWEB_PASS]);
+  await page.goto("/titres");
+  await expect(page.getByRole("link", { name: "18-64 ans 30 Jours", exact: true })).toBeVisible();
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.route(/airweb\.fr|pmgback\.mobilites-m\.fr|data\.mobilites-m\.fr/, (route) => route.abort("internetdisconnected"));
+  await page.reload();
+  await expect(page.locator(".saved-note")).toHaveText("Hors ligne");
+  await expect(page.locator("section[data-offline]")).toBeVisible();
+  // The network comes back and the phone says so; nothing else on this page asks M.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await mockAccount(page, [AIRWEB_PASS]);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".saved-note")).toHaveCount(0);
+  await expect(page.locator("section[data-offline]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Paiement/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "18-64 ans 30 Jours", exact: true })).toBeVisible();
+});
+
+test("map + Horaires: lines that couldn't load come back with the network, even after the phone said online", async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route(/data\.mobilites-m\.fr/, (route) => route.abort("internetdisconnected"));
+  await page.goto("/horaires");
+  const status = page.locator(".map-status:not([hidden])");
+  await expect(status).toHaveText("Impossible de charger les lignes. Vérifiez la connexion.");
+  // Horaires says so, with a way to try again (it was a blank sheet).
+  const sheetError = page.locator(".schedule .stop-error");
+  await expect(sheetError).toContainText("Impossible de charger les lignes.");
+  await expect(sheetError.getByRole("button", { name: "Réessayer" })).toBeVisible();
+  // The phone says online before the network really answers: that try fails too.
+  await context.setOffline(true);
+  await context.setOffline(false);
+  await expect(page.locator(".offline-pill")).toBeVisible();
+  // Then M answers: within the 10 s retry gap, the lines are back on the map and in Horaires.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".badge-link").first()).toBeVisible({ timeout: 15_000 });
+  await expect(sheetError).toHaveCount(0);
+  await expect(status).toHaveCount(0);
+  await expect(page.locator(".offline-pill")).toHaveCount(0);
+});
+
+test("Hors ligne goes once the network is back, on a page that already shows its data (no page change)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/horaires");
+  await expect(page.locator(".badge-link").first()).toBeVisible();
+  // The network goes while the lines are on screen: nothing failed, so nothing on the page retries.
+  await page.route(/data\.mobilites-m\.fr/, (route) => route.abort("internetdisconnected"));
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await expect(page.locator(".offline-pill")).toBeVisible();
+  // It comes back: the app asks M itself, without a page change.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator(".offline-pill")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.locator(".badge-link").first()).toBeVisible();
+});

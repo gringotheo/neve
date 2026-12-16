@@ -94,20 +94,37 @@ async function main() {
       for (const sel of list(o.press)) {
         const el = page.locator(sel).first();
         if (!(await el.count())) { out.press[sel] = "not found"; continue; }
+        if (!(await el.isVisible())) { out.press[sel] = "not visible (needs a setup? see probe.setup.mjs)"; continue; }
         await el.scrollIntoViewIfNeeded();
         const box = await el.boundingBox();
+        if (!box) { out.press[sel] = "not visible"; continue; }
         const rest = await read(page, sel, props);
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        // Sample on every frame while held: a short squash animation is seen even if it's over
+        // by the end of the hold.
+        await el.evaluate((node) => {
+          const sc = (t) => { const m = /^matrix\(([^,]+),\s*([^,]+)/.exec(t); return m ? Math.hypot(+m[1], +m[2]) : 1; };
+          const ly = (p) => { const st = getComputedStyle(node, p); return st.content !== "none" ? Number(st.opacity || 0) : 0; };
+          const peak = { minScale: 1, maxLayer: 0, run: true };
+          const tick = () => {
+            peak.minScale = Math.min(peak.minScale, sc(getComputedStyle(node).transform));
+            peak.maxLayer = Math.max(peak.maxLayer, ly("::before"), ly("::after"));
+            if (peak.run) requestAnimationFrame(tick);
+          };
+          window.__kitPeak = peak; tick();
+        });
         await page.mouse.down();
         const hold = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-press")) || 150);
-        await page.waitForTimeout(hold + 100);
+        await page.waitForTimeout(Math.max(hold + 150, 300));
         const pressed = await read(page, sel, props);
+        const peak = await page.evaluate(() => { window.__kitPeak.run = false; return window.__kitPeak; });
         await page.mouse.move(0, 0);
         await page.mouse.up();
-        const layer = ["::before opacity", "::after opacity"].some((k) => Number(pressed[k] || 0) > Number(rest[k] || 0));
+        const restLayer = Math.max(Number(rest["::before opacity"] || 0), Number(rest["::after opacity"] || 0));
         out.press[sel] = {
-          seen: scale(pressed.transform) < scale(rest.transform) - 0.001 ? "squash" : layer ? "layer" : "none",
-          changed: Object.fromEntries(Object.keys(pressed).filter((k) => pressed[k] !== rest[k]).map((k) => [k, [rest[k], pressed[k]]])),
+          seen: peak.minScale < scale(rest.transform) - 0.001 ? "squash" : peak.maxLayer > restLayer + 0.001 ? "layer" : "none",
+          peak: { scale: +peak.minScale.toFixed(3), layer: peak.maxLayer },
+          changed_at_end: Object.fromEntries(Object.keys(pressed).filter((k) => pressed[k] !== rest[k]).map((k) => [k, [rest[k], pressed[k]]])),
         };
       }
     }

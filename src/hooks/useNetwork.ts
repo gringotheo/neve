@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { Route } from "../api/types";
-import { fetchAllClusters, fetchClusterRoutes, fetchLineShapes, fetchRouteClusters, fetchRoutes, fetchRouteTypes } from "../api/client";
+import { fetchAllClusters, fetchClusterRoutes, fetchLineShapes, fetchRouteClusters, fetchRoutes, fetchRouteTypes, isNetworkTrouble } from "../api/client";
+import { useReloadWhenBack } from "./useRetryWhenBack";
 import { mainLines, rankStopsByLines } from "../lib/bigStops";
 import { buildLinesGeoJSON, buildStopsGeoJSON } from "../lib/networkGeo";
 import { shapeRulesFromConfig } from "../lib/lineGroups";
@@ -24,7 +25,9 @@ export function useShapeRules() {
   });
 }
 
-/** Line shapes joined with route colours, ready for the map. */
+const NETWORK_LINE_KEYS = [["routes"], ["lineShapes"]] as const;
+
+/** Line shapes joined with route colours, ready for the map; loaded again when the network is back. */
 export function useNetworkLines() {
   const routes = useRoutes();
   const shapes = useQuery({
@@ -37,6 +40,8 @@ export function useNetworkLines() {
     () => (routes.data && shapes.data ? buildLinesGeoJSON(shapes.data, routes.data) : undefined),
     [routes.data, shapes.data]
   );
+  const failed = (routes.isError && isNetworkTrouble(routes.error)) || (shapes.isError && isNetworkTrouble(shapes.error));
+  useReloadWhenBack(NETWORK_LINE_KEYS, failed);
   return { data, isError: routes.isError || shapes.isError, isLoading: routes.isLoading || shapes.isLoading };
 }
 
@@ -49,9 +54,13 @@ export function useStops() {
   });
 }
 
+const STOP_KEYS = [["clusters"]] as const;
+
 export function useStopsGeoJSON() {
   const stops = useStops();
   const data = useMemo(() => (stops.data ? buildStopsGeoJSON(stops.data) : undefined), [stops.data]);
+  // The map's stops come back with the network, like its lines.
+  useReloadWhenBack(STOP_KEYS, stops.isError && isNetworkTrouble(stops.error));
   return { ...stops, data };
 }
 

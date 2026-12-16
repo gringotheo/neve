@@ -314,7 +314,6 @@ export const fr = {
     noTrips: "Pas de passage à cette heure-là.",
   },
   tickets: {
-    offlineNote: "données de {{time}}",
     title: "Mes titres",
     heading: "Vos titres, toujours à portée de main",
     body: "Connectez-vous avec votre compte M pour voir vos abonnements et tickets.",

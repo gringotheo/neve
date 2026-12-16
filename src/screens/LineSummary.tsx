@@ -7,7 +7,8 @@ import { useDirectionNames, useLineTimetable, useNextTrip } from "../hooks/useTi
 import { useFlip } from "../hooks/useFlip";
 import { useDisruptionsFor } from "../hooks/useDisruptions";
 import { useFavorites } from "../store/favorites";
-import { BackIcon, ClockIcon, MoonIcon, StarIcon } from "../components/Icons";
+import { BackIcon, ClockIcon, MoonIcon } from "../components/Icons";
+import { StarButton } from "../components/StarButton";
 import { LineBadge } from "../components/LineBadge";
 import { AlertList } from "../components/StopAlerts";
 import { DirectionSwitch } from "../components/DirectionSwitch";
@@ -268,15 +269,7 @@ export function LineHead({
         {stops !== undefined && <p className="muted">{t("line.stops", { count: stops })}</p>}
       </div>
       {children}
-      <button
-        type="button"
-        className="icon-button soft star-button"
-        aria-label={t("line.favourite")}
-        aria-pressed={favourite}
-        onClick={() => toggleFavourite(routeId)}
-      >
-        <StarIcon size={21} filled={favourite} />
-      </button>
+      <StarButton label={t("line.favourite")} on={favourite} onToggle={() => toggleFavourite(routeId)} />
     </div>
   );
 }

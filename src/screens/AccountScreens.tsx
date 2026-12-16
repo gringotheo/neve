@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { SkeletonGroup, SkeletonText } from "../components/Skeleton";
@@ -25,6 +26,7 @@ import { EditSheet, type EditTarget } from "./AccountEdit";
 import { useAddresses } from "../hooks/useAccountEdit";
 import { ADDRESS_TITLE, addressLine, plateLook, SENDABLE_PROOFS, type EditableAddress, type SendableProof } from "../lib/accountEdit";
 import { useConnection } from "../store/connection";
+import { noNetwork, useRetryWhenBack } from "../hooks/useRetryWhenBack";
 import {
   BackIcon,
   CardIcon,
@@ -34,7 +36,6 @@ import {
   CopyIcon,
   ExternalIcon,
   GridIcon,
-  OfflineIcon,
   PersonIcon,
   ReceiptIcon,
   ReductionIcon,
@@ -75,8 +76,16 @@ export function EditOnM({ href = `${M_ACCOUNT_SITE}/account`, label }: { href?: 
 const Tile = ({ children }: { children: ReactNode }) => <span className="account-tile">{children}</span>;
 
 /** A row's grey line while its answer loads or fails. */
-function useRowState(q: { isError: boolean; isPending: boolean }, ready: () => string): ReactNode {
+function useRowState(
+  q: { isError: boolean; isPending: boolean; data?: unknown },
+  ready: () => string,
+  paused = false
+): ReactNode {
   const { t } = useTranslation();
+  // Offline the rows are greyed, not tappable: they keep the line they had (same height, nothing
+  // moves). With nothing ever loaded the line is blank but still there (a non-breaking space), so
+  // going offline while the rows load doesn't shrink them either.
+  if (paused) return q.data !== undefined ? ready() : "\u00a0";
   if (q.isError) return t("account.error");
   if (q.isPending) return <SkeletonText label={t("account.loading")} />;
   return ready();
@@ -94,46 +103,54 @@ export function AccountRows() {
   const headingId = useId();
   const offline = useConnection((st) => st.offline);
   const p = profile.data;
+  // A row that failed for lack of network loads again once the network is back.
+  const queryClient = useQueryClient();
+  const missed = [profile, benefits, orders, services, pay, upcoming].some((q) => q.isError && noNetwork(q.error));
+  const retryMissed = useCallback(() => {
+    void queryClient.refetchQueries({
+      queryKey: ["account"],
+      type: "active",
+      predicate: (q) => q.state.status === "error" && noNetwork(q.state.error),
+    });
+  }, [queryClient]);
+  useRetryWhenBack(missed, retryMissed);
 
   // What the page holds, not a status (nothing after a " · " on these rows).
-  const profileLine = useRowState(profile, () => t("account.profileLine"));
+  const paused = offline;
+  const profileLine = useRowState(profile, () => t("account.profileLine"), paused);
   const benefitLine = useRowState(benefits, () => {
     const n = validatedProofs(benefits.data);
     return n === 0 ? t("account.reductionsNone") : t("account.reductionsSome", { count: n });
-  });
+  }, paused);
   const orderLine = useRowState(orders, () => {
     const list = ordersOf(orders.data);
     return list.length === 0
       ? t("account.ordersNone")
       : t("account.ordersSummary", { count: list.length });
-  });
+  }, paused);
   // The bill needs the account number from the profile: loading until both are in.
   const surLine = useRowState(
-    { isError: profile.isError || upcoming.isError, isPending: upcoming.data === undefined },
-    () => t(upcoming.data ? "account.billDue" : "account.nothingDue")
+    { isError: profile.isError || upcoming.isError, isPending: upcoming.data === undefined, data: upcoming.data },
+    () => t(upcoming.data ? "account.billDue" : "account.nothingDue"),
+    paused
   );
-  const serviceLine = useRowState(services, () => t("account.servicesCount", { count: serviceCount(services.data ?? []) }));
+  const serviceLine = useRowState(services, () => t("account.servicesCount", { count: serviceCount(services.data ?? []) }), paused);
   const payLine = useRowState(pay, () =>
     pay.data ? t("account.paymentCount", { count: pay.data }) : t("account.paymentNone")
-  );
+  , paused);
 
   const chevron = <ChevronIcon size={16} />;
-  // No network: every row stays, greyed and not tappable, and the title says why (instead of an
-  // error on each, or a page where a change can't be saved). Same whether loaded before or not.
-  const paused = offline;
-  const row = (to: string, subtitle: ReactNode) => (paused ? {} : { to, subtitle, trailing: chevron });
+  // No network: every row stays, greyed and not tappable (instead of an error on each, or a page
+  // where a change can't be saved). Same whether loaded before or not. "Hors ligne" is said once,
+  // beside "Mes titres" above. The line under each name and the chevron's slot stay, so going
+  // offline never changes a row's height or where its text wraps.
+  const row = (to: string, subtitle: ReactNode) => (paused ? { subtitle, trailing: chevron } : { to, subtitle, trailing: chevron });
   return (
     <section className="settings-section" aria-labelledby={headingId} data-offline={paused || undefined}>
       <div className="section-title-row">
         <h2 id={headingId} className="section-title">
           {t("account.section")}
         </h2>
-        {paused && (
-          <p className="saved-note" role="status">
-            <OfflineIcon size={16} />
-            <strong>{t("map.offline")}</strong>
-          </p>
-        )}
       </div>
       <ListGroup labelledBy={headingId}>
         <ListRow

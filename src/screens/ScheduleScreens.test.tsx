@@ -236,8 +236,10 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("button", { name: /^Date :.*15/ })).toBeInTheDocument();
     const urls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("ficheHoraires"));
-    const time = Number(new URL(urls[urls.length - 1]).searchParams.get("time"));
-    expect(new Date(time).getUTCDate()).toBe(15);
+    // `time=` is Grenoble's clock written as UTC. Not only the last request: just after midnight
+    // the fiche also loads the evening before (the 14th), and that one can come last.
+    const days = urls.map((u) => new Date(Number(new URL(u).searchParams.get("time"))).getUTCDate());
+    expect(days).toContain(15);
   });
 
   it("date: a day the line doesn't run (M's line calendar) is greyed and says so", async () => {

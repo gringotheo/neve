@@ -317,7 +317,6 @@ export const en: Shape<typeof fr> = {
     noTrips: "No departures at that time.",
   },
   tickets: {
-    offlineNote: "data from {{time}}",
     title: "My tickets",
     heading: "Your tickets, always at hand",
     body: "Sign in with your M account to see your passes and tickets.",

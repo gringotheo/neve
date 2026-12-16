@@ -65,22 +65,51 @@ export function SkeletonTrips({ label }: { label: string }) {
   );
 }
 
-/** A ticket card while the tickets load (1b): name, network, validity and its bar. */
+/**
+ * A ticket card while the tickets load: the most common one, an active pass that has been
+ * validated (title and network, validity with its bar, last validation, the two buttons). It is
+ * built from the real card's own classes, so heights come from the same CSS and follow font size
+ * and language, and the card doesn't change height when that ticket arrives. Another shape (never
+ * validated, expired, a carnet) is a little taller or shorter; the page below moves, nothing above.
+ */
 export function SkeletonTicket({ label }: { label: string }) {
   return (
     <div className="skeleton-card skeleton-ticket" role="status">
       <span className="sr-only">{label}</span>
-      <span className="skeleton-text" aria-hidden="true">
-        <span className="skeleton skeleton-big" style={{ width: "55%" }} />
-        <span className="skeleton skeleton-small" style={{ width: "30%" }} />
-      </span>
-      <span className="skeleton-line" aria-hidden="true">
-        <span className="skeleton skeleton-small" style={{ width: "25%" }} />
-        <span className="skeleton skeleton-small" style={{ width: "32%" }} />
-      </span>
-      <span className="skeleton skeleton-bar" aria-hidden="true" />
+      <div className="ticket-head" aria-hidden="true">
+        <div className="ticket-title">
+          <h3><SkeletonWord width="55%" /></h3>
+          <p className="ticket-sub"><SkeletonWord width="30%" /></p>
+        </div>
+      </div>
+      <div className="ticket-validity" aria-hidden="true">
+        <div className="ticket-row">
+          <span><SkeletonWord width="5em" /></span>
+          <span><SkeletonWord width="7em" /></span>
+        </div>
+        <div className="ticket-progress" />
+      </div>
+      <div className="ticket-last" aria-hidden="true">
+        <span className="skeleton skeleton-ticket-badge" />
+        <span>
+          <span className="ticket-row-label"><SkeletonWord width="7em" /></span>
+          <br />
+          <strong><SkeletonWord width="9em" /></strong>
+        </span>
+      </div>
+      <div className="ticket-actions-wrap" aria-hidden="true">
+        <div className="ticket-actions">
+          <span className="primary-button skeleton-action" />
+          <span className="primary-button skeleton-action" />
+        </div>
+      </div>
     </div>
   );
+}
+
+/** A grey bar inside a line of real text: the line keeps the text's height. */
+function SkeletonWord({ width }: { width: string }) {
+  return <span className="skeleton skeleton-word" style={{ width }} />;
 }
 
 /** A list group's rows while a Compte page loads (1c). */

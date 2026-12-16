@@ -36,6 +36,8 @@
   --font: "Manrope Variable", Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
   --display: "Manrope Variable", Manrope, system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-sheet: 22px;
+  /* Every card (a rounded block holding content): one corner everywhere. */
+  --radius-card: 18px;
   --radius-lg: 16px;
   --radius-md: 14px;
   --radius-sm: 12px;

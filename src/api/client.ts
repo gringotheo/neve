@@ -102,6 +102,14 @@ async function getJsonOnce<T>(path: string, signal: AbortSignal): Promise<T> {
   return body as T;
 }
 
+/**
+ * A tiny answer (one line, about 0.2 kB), asked only to learn whether M answers again while the
+ * app says "Hors ligne" (`useCheckWhenOffline`).
+ */
+export function askIfMAnswers(): Promise<unknown> {
+  return getJson<unknown>("/routers/default/index/routes?codes=SEM:A");
+}
+
 /** All lines of every network (trams, buses, coaches, SNCF…). */
 export function fetchRoutes(signal?: AbortSignal): Promise<Route[]> {
   return getJson<Route[]>("/routers/default/index/routes", signal);
