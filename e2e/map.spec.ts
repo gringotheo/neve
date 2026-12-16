@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { mockLine, mockStop } from "./mocks";
 
 // Real-map checks (live M API + OpenFreeMap). They guard against the
 // bugs that unit tests can't see: a 0 px map, a worker that fails to load,
@@ -566,6 +567,8 @@ test("after a refresh on the fiche, Arrêts shows the stops at once, never an em
 // tapping a departure while the stop's sheet was still sliding in scrolled the
 // sheet's box (focus on its heading), so back on the stop the sheet sat at the top, half empty.
 test("tapping fast through stop → line → back leaves the sheet in place, never half empty", async ({ page }) => {
+  await mockStop(page); // M sends no departures at night: the rows must exist at any hour
+  await mockLine(page);
   await page.goto("/?arret=SEM%3AGENVH");
   await page.locator(".stop-row").first().click({ timeout: 20_000 });
   await expect(page).toHaveURL(/ligne=/);
@@ -781,9 +784,10 @@ test("tapping Fiche horaire right after a direction change keeps the fiche", asy
 });
 
 // After "Me localiser", a favourite shows the
-// walk to the stop and, under each departure you can still catch, when to leave. Live M data:
-// late at night there may be nothing to catch, which says so.
+// walk to the stop and, under each departure you can still catch, when to leave. The stop's
+// departures are mocked, so there is always one to catch, at any hour.
 test("favourites: after Me localiser, the walk and when to leave", async ({ page, context }) => {
+  await mockStop(page);
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 45.1891, longitude: 5.7252 }); // at Victor Hugo
   await page.addInitScript(() =>
@@ -797,5 +801,6 @@ test("favourites: after Me localiser, the walk and when to leave", async ({ page
   await page.getByRole("button", { name: "Me localiser" }).click();
   await expect(card).toContainText(/\d+ min à pied/, { timeout: 20_000 });
   await expect(card).not.toContainText("À l'approche");
-  await expect(card.locator(".tile-leave").first().or(card.getByText("Aucun départ à temps à pied"))).toBeVisible();
+  await expect(card.locator(".tile-leave").first()).toBeVisible();
+  await expect(card.getByText("Aucun départ à temps à pied")).toHaveCount(0);
 });

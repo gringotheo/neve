@@ -718,16 +718,22 @@ describe("stops M lists once per network", () => {
 
 describe("stop: no network at all", () => {
   it("shows the planned times from its lines' saved days, never as live", async () => {
-    const ok = apiFetch();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((input: RequestInfo | URL) => (String(input).includes("/stoptimes") ? Promise.reject(new TypeError("offline")) : ok(input)))
-    );
-    renderMap("/?arret=SEM%3AGENVH");
-    const list = await screen.findByRole("list", { name: "Prochains départs" }, { timeout: 4000 });
-    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
-    expect(within(list).queryAllByRole("img", { name: "temps réel" })).toHaveLength(0);
-    expect(screen.queryByText("Impossible de charger les départs de cet arrêt.")).toBeNull();
+    // Midday: the saved days must hold departures still to come, whatever the real hour.
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 19, 11), toFake: ["Date"] });
+    try {
+      const ok = apiFetch();
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL) => (String(input).includes("/stoptimes") ? Promise.reject(new TypeError("offline")) : ok(input)))
+      );
+      renderMap("/?arret=SEM%3AGENVH");
+      const list = await screen.findByRole("list", { name: "Prochains départs" }, { timeout: 4000 });
+      expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+      expect(within(list).queryAllByRole("img", { name: "temps réel" })).toHaveLength(0);
+      expect(screen.queryByText("Impossible de charger les départs de cet arrêt.")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

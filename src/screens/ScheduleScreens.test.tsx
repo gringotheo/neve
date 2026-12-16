@@ -266,21 +266,26 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
   });
 
   it("hour: an hour : minute wheel (spin buttons for the keyboard), then OK", async () => {
-    const user = userEvent.setup();
-    renderPanel();
-    await screen.findByRole("table");
-    await user.click(screen.getByRole("button", { name: /^Heure :/ }));
-    const sheet = await screen.findByRole("dialog", { name: "Heure" });
-    const hours = within(sheet).getByRole("spinbutton", { name: "Heures" });
-    const minutes = within(sheet).getByRole("spinbutton", { name: "Minutes" });
-    hours.focus();
-    await user.keyboard("{Home}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
-    expect(hours).toHaveAttribute("aria-valuetext", "08");
-    minutes.focus();
-    await user.keyboard("{Home}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
-    expect(minutes).toHaveAttribute("aria-valuetext", "30");
-    await user.click(within(sheet).getByRole("button", { name: "OK" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("button", { name: /Heure :\s?08:30/ })).toBeInTheDocument();
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 19, 11), toFake: ["Date"] }); // the wheel and the timetable start from the clock
+    try {
+      const user = userEvent.setup();
+      renderPanel();
+      await screen.findByRole("table");
+      await user.click(screen.getByRole("button", { name: /^Heure :/ }));
+      const sheet = await screen.findByRole("dialog", { name: "Heure" });
+      const hours = within(sheet).getByRole("spinbutton", { name: "Heures" });
+      const minutes = within(sheet).getByRole("spinbutton", { name: "Minutes" });
+      hours.focus();
+      await user.keyboard("{Home}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
+      expect(hours).toHaveAttribute("aria-valuetext", "08");
+      minutes.focus();
+      await user.keyboard("{Home}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}");
+      expect(minutes).toHaveAttribute("aria-valuetext", "30");
+      await user.click(within(sheet).getByRole("button", { name: "OK" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: /Heure :\s?08:30/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
