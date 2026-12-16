@@ -3,9 +3,9 @@
 // change on its own (no user input). Kit engines that read it: screenshots.spec.ts,
 // no-layout-shift.spec.ts.
 import type { Page } from "@playwright/test";
-import { AIRWEB_PASS, stopTimes } from "../src/test/fixtures";
-import { mockAccount } from "./mockAccount";
-import { seedFavourites } from "./families";
+import { AIRWEB_CARNET, AIRWEB_EXPIRED, AIRWEB_PASS, AIRWEB_UNUSED, stopTimes } from "../src/test/fixtures";
+import type { AirwebTicket } from "../src/api/types";
+import { STOPTIMES_URL, mockAccount, mockEvents, mockLine, mockSignedIn, mockStop, seedFavouritesAndStop } from "./mocks";
 
 export type StateFlip = {
   name: string;
@@ -22,6 +22,10 @@ export type Screen = {
   ready?: (page: Page) => Promise<unknown>;
   /** States that change on their own. Default: offline then back online. */
   states?: StateFlip[];
+  /** Sizes to run at (keys of SIZES). Default: the engine's LAYOUT_SIZES. */
+  sizes?: string[];
+  /** The element from which the page may grow: it and what is below may change, nothing above moves. */
+  growsBelow?: string;
 };
 
 /** Sizes the project checks. "phone" is always shot; the others for changed screens. */
@@ -65,7 +69,7 @@ export function loadingToData(url: string | RegExp): StateFlip {
   };
 }
 
-const signedIn = (page: Page) => mockAccount(page, [AIRWEB_PASS]);
+const signedIn = mockSignedIn;
 
 /** A state that first needs the page set up (sign-in, favourites) before it loads. */
 const after = (setup: (page: Page) => Promise<unknown>, state: StateFlip): StateFlip => ({
@@ -88,7 +92,7 @@ function stopRefresh(): StateFlip {
     name: "live refresh (approaching → minutes)",
     before: async (page) => {
       await page.clock.install();
-      await page.route(new RegExp(`/clusters/SEM%3AGENVH/stoptimes`), (route) => {
+      await page.route(STOPTIMES_URL, (route) => {
         const list = stopTimes(Date.now() / 1000);
         if (late) {
           // L'Étoile's next tram moves from 20 s away to 5 min away, crowding kept.
@@ -115,6 +119,43 @@ const offlineWhileLoading: StateFlip = {
   flip: offline.flip,
 };
 
+/**
+ * Tickets arriving: the account's answers are held, then released. The ticket and the clock are
+ * pinned, so the card's shape (validated, riding, expired...) is the same on every run. The gate
+ * is per page: the same state runs at several sizes in parallel.
+ */
+export function ticketArriving(ticket: AirwebTicket, at: string): StateFlip {
+  const releases = new WeakMap<Page, () => void>();
+  return {
+    name: "tickets arrive",
+    before: async (page) => {
+      const gate = new Promise<void>((r) => releases.set(page, r));
+      await page.clock.setFixedTime(new Date(at));
+      await mockAccount(page, [ticket]);
+      await page.route(/airweb\.fr|pmgback\.mobilites-m\.fr/, async (route) => { await gate; await route.fallback(); });
+    },
+    flip: async (page) => releases.get(page)?.(),
+  };
+}
+
+const noNetwork: AirwebTicket = {
+  ...AIRWEB_PASS,
+  contractData: { gbtc: { ...AIRWEB_PASS.contractData!.gbtc, network: undefined } },
+};
+
+/**
+ * The placeholder copies an active pass that has been validated: for that ticket nothing may
+ * move (the strict screen below). The other shapes have another height; they are in
+ * ticket-load.spec.ts, because the engine's `growsBelow` only allows growing and these shrink.
+ */
+export const TICKET_SHAPES: { name: string; ticket: AirwebTicket; at: string }[] = [
+  { name: "riding", ticket: AIRWEB_PASS, at: "2026-11-05T16:42:00Z" },
+  { name: "never validated", ticket: AIRWEB_UNUSED, at: "2026-11-05T18:00:00Z" },
+  { name: "expired", ticket: AIRWEB_EXPIRED, at: "2026-11-05T18:00:00Z" },
+  { name: "carnet", ticket: AIRWEB_CARNET, at: "2026-11-11T18:00:00Z" },
+  { name: "no network line", ticket: noNetwork, at: "2026-11-05T18:00:00Z" },
+];
+
 const compteReady = async (page: Page) => {
   await page.locator(".ticket-card").first().waitFor();
   await page.locator(".skeleton").first().waitFor({ state: "detached" });
@@ -123,18 +164,36 @@ const stopReady = (page: Page) => page.locator(".stop-row").first().waitFor();
 
 export const SCREENS: Screen[] = [
   { name: "home (no favourites)", path: "/" },
-  { name: "home (favourites)", path: "/", ready: (p) => p.locator(".tile").first().waitFor(), states: withSetup(seedFavourites) },
-  { name: "stop", path: `/?arret=${STOP_CODE}`, ready: stopReady },
+  { name: "home (favourites)", path: "/", ready: (p) => p.locator(".tile").first().waitFor(), states: withSetup(seedFavouritesAndStop) },
+  // M answers [] for this stop at night: its departures are mocked so the rows show at any hour.
+  { name: "stop", path: `/?arret=${STOP_CODE}`, ready: stopReady, states: withSetup(mockStop) },
   { name: "stop, live refresh", path: `/?arret=${STOP_CODE}`, ready: stopReady, states: [stopRefresh()] },
-  { name: "line", path: "/?ligne=SEM:A" },
-  { name: "Itinéraire", path: "/itineraire" },
+  // Disruptions and the fiche change by the hour: mocked. The rest of the line is static network data.
+  { name: "line", path: "/?ligne=SEM:A", states: withSetup(mockLine) },
+  // Idle, it reads the static network and the current disruptions: only the latter is mocked.
+  { name: "Itinéraire", path: "/itineraire", states: withSetup(mockEvents) },
   { name: "Horaires", path: "/horaires" },
   { name: "Horaires, a line", path: "/horaires/SEM%3AA" },
   { name: "Compte signed out", path: "/titres" },
   { name: "Compte signed in", path: "/titres", ready: compteReady, states: withSetup(signedIn) },
-  // Rows only: the ticket card's own growth when it arrives is checked in ticket-load.spec.ts
-  // (a card's height depends on the ticket, so no placeholder can match every one).
   { name: "Compte signed in, going offline while loading", path: "/titres", ready: (p) => p.locator(".skeleton-ticket").waitFor(), states: [offlineWhileLoading] },
+  {
+    name: "Compte, ticket arriving (common: validated pass)",
+    path: "/titres",
+    sizes: ["phone"],
+    ready: (p) => p.locator(".skeleton-ticket").waitFor(),
+    states: [ticketArriving(AIRWEB_PASS, "2026-11-05T18:00:00Z")],
+  },
+  {
+    // At 360 a loaded "Mon compte" subtitle wraps onto two lines (+18.9 px), which its one-line
+    // placeholder can't know: that section and below may grow, the ticket card above must not.
+    name: "Compte, ticket arriving (common: validated pass, narrow)",
+    path: "/titres",
+    sizes: ["smallest-phone"],
+    growsBelow: ".settings-section ~ .settings-section",
+    ready: (p) => p.locator(".skeleton-ticket").waitFor(),
+    states: [ticketArriving(AIRWEB_PASS, "2026-11-05T18:00:00Z")],
+  },
   { name: "Compte profile", path: "/titres/profil", ready: (p) => p.locator(".list-group").first().waitFor(), states: withSetup(signedIn) },
   { name: "Compte orders", path: "/titres/achats", ready: (p) => p.locator("h1").first().waitFor(), states: withSetup(signedIn) },
   { name: "Réglages", path: "/reglages" },

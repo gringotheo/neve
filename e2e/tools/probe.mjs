@@ -72,6 +72,12 @@ async function main() {
   const setupFile = join(here, "probe.setup.mjs");
   if (existsSync(setupFile)) {
     const { setup } = await import(pathToFileURL(setupFile).href);
+    const body = typeof setup === "function" ? setup.toString().replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "") : "";
+    if (!body || /\{\s*\}\s*$/.test(body)) {
+      out.warning = "e2e/tools/probe.setup.mjs is still the template: no seeded data, sign-in or mocks. " +
+        "Filling it is a project task: add it to the plan, never write a script elsewhere.";
+      console.error(`probe: ${out.warning}`);
+    }
     if (setup) await setup({ context, page, signedIn: !!o["signed-in"], options: o });
   }
   try {

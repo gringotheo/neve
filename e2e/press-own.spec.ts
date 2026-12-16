@@ -1,51 +1,12 @@
-// What the kit engine (press-families.spec.ts) can't check: members that need seeded favourites,
-// live data (mocked here) or a signed-in page, the squash (the engine samples at 250 ms, when the
-// squash is already back at scale 1), the grey of the highlight family, and that pressing a card
-// during its first-show cascade never restarts the cascade.
+// What the kit engine (press-families.spec.ts, members in families.ts) can't check:
+//  - the grey background of the highlight family: the engine only sees squash or layer, so it
+//    reads a background change as "none" and would pass even if the grey went missing;
+//  - a trip card: From and To live in page memory and are picked through the UI, and the engine
+//    reloads the page before it presses, so the state would be lost;
+//  - pressing a home card during its first-show cascade must not restart it: needs a press and
+//    a release, and frame sampling after it, which the engine (press held, then leave) doesn't do.
 import { test, expect, type Page } from "@playwright/test";
-import { AIRWEB_PASS, AIR_GRENOBLE, PLAN, stopTimes } from "../src/test/fixtures";
-import { mockAccount } from "./mockAccount";
-import { seedFavourites } from "./families";
-
-async function mockAir(page: Page) {
-  await page.route("https://data.mobilites-m.fr/api/dyn/indiceAtmoCommunal/**", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(AIR_GRENOBLE) })
-  );
-}
-
-type Member = {
-  name: string;
-  selector: string;
-  screen: string;
-  setup?: (page: Page) => Promise<unknown>;
-  /** Gets the page to where the member shows, when a plain goto(screen) isn't enough. */
-  go?: (page: Page) => Promise<unknown>;
-};
-
-async function mockStop(page: Page) {
-  await page.route(/\/clusters\/SEM%3AGENVH\/stoptimes/, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stopTimes(Date.now() / 1000)) })
-  );
-}
-
-/** Itinéraire with a trip answered: the planner is mocked, the stop search is the live one. */
-async function mockTrips(page: Page) {
-  await page.route(/\/routers\/default\/plan/, (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ plan: { itineraries: PLAN } }) })
-  );
-}
-async function findTrips(page: Page) {
-  await page.goto("/itineraire");
-  const from = page.getByRole("searchbox", { name: "Départ" });
-  await from.click();
-  await from.fill("victor hugo");
-  await page.getByRole("region", { name: "Arrêts", exact: true }).getByRole("button", { name: /^Victor Hugo\s*,\s*Grenoble/ }).click({ timeout: 15_000 });
-  const to = page.getByRole("searchbox", { name: "Arrivée" });
-  await to.click();
-  await to.fill("bibliotheque universitaire droit");
-  await page.getByRole("button", { name: /Universitaire Droit et Lettres/ }).click({ timeout: 15_000 });
-  await page.locator(".trip-card").first().waitFor({ timeout: 20_000 });
-}
+import { findTrips, mockTrips, seedFavourites } from "./mocks";
 
 /** Press, read, leave before releasing (no click, no navigation). */
 async function pressed<T>(page: Page, selector: string, waitMs: number, read: (el: Element) => T): Promise<T> {
@@ -62,60 +23,23 @@ async function pressed<T>(page: Page, selector: string, waitMs: number, read: (e
   return seen;
 }
 
-const SQUASH: Member[] = [
-  { name: "map gear link", selector: "a.map-settings", screen: "/" },
-  { name: "tab", selector: ".tab", screen: "/" },
-  { name: "back link", selector: "a.icon-button", screen: "/reglages" },
-  { name: "line logo link", selector: "a.badge-link", screen: "/horaires" },
-  { name: "text link", selector: "a.text-button", screen: "/titres/connexion?error=access_denied" },
-  { name: "plain button", selector: "button.primary-button", screen: "/titres/connexion?error=access_denied" },
-  { name: "external account link", selector: "a.account-external", screen: "/titres", setup: (p) => mockAccount(p, [AIRWEB_PASS]) },
-];
-
-const LAYER: Member[] = [
-  { name: "favourite card", selector: ".tile", screen: "/", setup: seedFavourites },
-  { name: "line row", selector: ".line-row", screen: "/horaires", setup: seedFavourites },
-  { name: "air quality row", selector: "button.air-row", screen: "/", setup: mockAir },
-  { name: "search result", selector: ".result", screen: "/itineraire" },
-  { name: "departure row", selector: "a.stop-row", screen: "/?arret=SEM:GENVH", setup: mockStop },
-  { name: "trip card", selector: ".trip-card", screen: "/itineraire", setup: mockTrips, go: findTrips },
-];
-
-const HIGHLIGHT: Member[] = [
+const HIGHLIGHT = [
   { name: "settings row", selector: ".list-row-inner.interactive", screen: "/reglages" },
   { name: "404 row", selector: ".list-row-inner.interactive", screen: "/nope" },
   { name: "map button", selector: ".map-button", screen: "/" },
 ];
 
-test("buttons and links drawn as buttons squash on press", async ({ page }) => {
-  const wrong: string[] = [];
-  for (const m of SQUASH) {
-    await m.setup?.(page);
-    await page.goto(m.screen);
-    // The keyframes end at scale 1 after 250 ms, so a timed read of the scale is luck: ask which
-    // animation runs on the element.
-    const running = await pressed(page, m.selector, 50, (el) => getComputedStyle(el).animationName);
-    if (running !== "squash") wrong.push(`${m.name} (${m.selector} on ${m.screen}): animation ${running}`);
-  }
-  expect(wrong).toEqual([]);
-});
-
-test("cards and rows of lists show a grey layer after the hold, no squash", async ({ page }) => {
-  const wrong: string[] = [];
-  for (const m of LAYER) {
-    await m.setup?.(page);
-    if (m.go) await m.go(page);
-    else await page.goto(m.screen);
-    // The squash must never run on these (on iPhone a scroll starts with :active: the row popped).
-    const anim = await pressed(page, m.selector, 50, (el) => getComputedStyle(el).animationName);
-    if (anim === "squash") wrong.push(`${m.name} (${m.selector}): squash runs`);
-    const seen = await pressed(page, m.selector, 400, (el) => ({
-      layer: Number(getComputedStyle(el, "::before").opacity),
-      transform: getComputedStyle(el).transform,
-    }));
-    if (!(seen.layer > 0.9) || seen.transform !== "none") wrong.push(`${m.name} (${m.selector}): ${JSON.stringify(seen)}`);
-  }
-  expect(wrong).toEqual([]);
+test("a trip card shows the grey layer after the hold and never squashes", async ({ page }) => {
+  await mockTrips(page);
+  await findTrips(page);
+  const anim = await pressed(page, ".trip-card", 50, (el) => getComputedStyle(el).animationName);
+  expect(anim).not.toBe("squash");
+  const seen = await pressed(page, ".trip-card", 400, (el) => ({
+    layer: Number(getComputedStyle(el, "::before").opacity),
+    transform: getComputedStyle(el).transform,
+  }));
+  expect(seen.layer).toBeGreaterThan(0.9);
+  expect(seen.transform).toBe("none");
 });
 
 test("rows and the map button turn --pressed at once, no squash", async ({ page }) => {

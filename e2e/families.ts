@@ -5,25 +5,28 @@
 //   squash: the element itself scales down (computed transform) while pressed
 //   layer:  a ::before / ::after layer shows (its opacity goes up) while pressed
 //   none:   nothing changes on press
-import type { Page } from "@playwright/test";
+// A member that needs data sets it up in `before` (favourites, mocked departures or air quality,
+// shared with the screen tests in mocks.ts) or with `signedIn` (probe.setup.mjs mocks the
+// account). What the engine can't see, a grey background or a press during a cascade, is in
+// press-own.spec.ts.
+import type { BrowserContext, Page } from "@playwright/test";
+import { mockAir, mockStop, seedFavourites, seedFavouritesAndStop } from "./mocks";
 
-/** Favourites for tests that need home cards and "Mes lignes" (storage can't be set by the engines). */
-export async function seedFavourites(page: Page) {
-  await page.addInitScript(() =>
-    localStorage.setItem("m_favorites", JSON.stringify({ state: { stops: ["SEM:GENVH"], lines: ["SEM:A"] }, version: 0 }))
-  );
-}
+export { seedFavourites };
 
 export type Family = {
   family: string;
   expected: "squash" | "layer" | "none";
   /** Each selector is one member; `screen` is the path where it can be found. */
-  members: { name: string; selector: string; screen: string }[];
+  members: {
+    name: string;
+    selector: string;
+    screen: string;
+    signedIn?: boolean;
+    before?: (page: Page, context: BrowserContext) => Promise<unknown>;
+  }[];
 };
 
-// Only members that need no seeded storage, no sign-in and no live data are listed here: the kit
-// engine can't set any of that up. Members that do (favourite cards, Mes lignes, the air row,
-// links on signed-in pages), the squash family and the background check live in press-own.spec.ts.
 export const FAMILIES: Family[] = [
   {
     // Cards and rows of scrolling lists: grey layer after the hold, never a squash.
@@ -31,16 +34,36 @@ export const FAMILIES: Family[] = [
     expected: "layer",
     members: [
       { name: "search result", selector: ".result", screen: "/itineraire" },
+      { name: "favourite card", selector: ".tile", screen: "/", before: seedFavouritesAndStop },
+      { name: "line row", selector: ".line-row", screen: "/horaires", before: seedFavourites },
+      { name: "air quality row", selector: "button.air-row", screen: "/", before: mockAir },
+      { name: "departure row", selector: "a.stop-row", screen: "/?arret=SEM:GENVH", before: mockStop },
     ],
   },
   {
-    // ListGroup rows: the row's own background goes grey at once (clipped by the rounded group,
-    // so no squash and no layer). The engine reads that as "none"; press-own.spec.ts checks the grey.
+    // Buttons and links drawn as buttons: they squash.
+    family: "squash",
+    expected: "squash",
+    members: [
+      { name: "map gear link", selector: "a.map-settings", screen: "/" },
+      { name: "tab", selector: ".tab", screen: "/" },
+      { name: "back link", selector: "a.icon-button", screen: "/reglages" },
+      { name: "line logo link", selector: "a.badge-link", screen: "/horaires" },
+      { name: "text link", selector: "a.text-button", screen: "/titres/connexion?error=access_denied" },
+      { name: "plain button", selector: "button.primary-button", screen: "/titres/connexion?error=access_denied" },
+      { name: "external account link", selector: "a.account-external", screen: "/titres", signedIn: true },
+    ],
+  },
+  {
+    // ListGroup rows and the map button block: the element's own background goes grey at once
+    // (clipped by a rounded parent, so no squash and no layer). The engine reads that as "none";
+    // press-own.spec.ts checks the grey itself.
     family: "highlight",
     expected: "none",
     members: [
       { name: "settings row", selector: ".list-row-inner.interactive", screen: "/reglages" },
       { name: "404 row", selector: ".list-row-inner.interactive", screen: "/nope" },
+      { name: "map button", selector: ".map-button", screen: "/" },
     ],
   },
 ];
