@@ -436,6 +436,36 @@ describe("map screen: favourites", () => {
     expect(tile).toHaveAccessibleName(/Victor Hugo.*Grenoble.*Ligne A.*L'Étoile.*temps réel.*À l'approche/);
   });
 
+  it("a favourite card keeps M's error through the polls, no skeleton rows in between", { timeout: 30_000 }, async () => {
+    useFavorites.setState({ stops: ["SEM:GENVH"] });
+    const ok = apiFetch();
+    let tries = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        if (!String(input).includes("/stoptimes")) return ok(input);
+        tries++;
+        return new Promise((resolve) => setTimeout(() => resolve(new Response("{}", { status: 500 })), 2000));
+      })
+    );
+    vi.useFakeTimers({ now: Date.UTC(2026, 10, 19, 11), toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+    try {
+      renderMap();
+      await waitFor(() => expect(document.querySelector("a.tile")).not.toBeNull(), { timeout: 8000 });
+      const tile = document.querySelector("a.tile") as HTMLElement;
+      await waitFor(() => expect(tile).toHaveTextContent("Impossible de charger les départs de cet arrêt"), { timeout: 8000 });
+      const first = tries;
+      for (let i = 0; i < 70; i++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(tile.querySelector(".skeleton-tile-row")).toBeNull();
+        expect(tile).toHaveTextContent("Impossible de charger les départs de cet arrêt");
+      }
+      expect(tries).toBeGreaterThan(first);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a favourite stop M no longer lists says so and can be removed (M4)", async () => {
     useFavorites.setState({ stops: ["SEM:GONE"] });
     const user = userEvent.setup();

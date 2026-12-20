@@ -12,6 +12,7 @@ import { useLineStopCodes, usePrefetchOtherLineView } from "../hooks/useTimetabl
 import { useMapPrefs } from "../store/mapPrefs";
 import { useFavorites } from "../store/favorites";
 import { usePosition } from "../store/position";
+import { useHeldError } from "../hooks/useHeldError";
 import { useFirstShow } from "../hooks/useFirstShow";
 import { useLocate } from "../hooks/useLocate";
 import { useTrip } from "../store/trip";
@@ -772,6 +773,8 @@ function StopTile({
   const stops = useStops();
   // With a walk: a few times per line, to find the first one still catchable.
   const { rows, now, isError } = useDepartures(code, walk === null ? 1 : 4);
+  // Held: a poll with no data resets the query's error, and the card would swap text and skeleton.
+  const failure = useHeldError(isError, !!rows, code);
   const stop = stops.data?.find((s) => s.code === code);
   const caught = walk !== null && rows ? reachable(rows, now, walk) : null;
   const next = (
@@ -808,9 +811,9 @@ function StopTile({
       {next && next.length === 0 && (
         <span className="tile-empty">{t(caught && rows && rows.length > 0 ? "home.noneInTime" : "home.noDepartures")}</span>
       )}
-      {isError && <span className="tile-empty">{t("stop.error")}</span>}
-      {/* Times not in yet: two grey rows where they will be (1d). */}
-      {!next && !isError &&
+      {failure.show && <span className="tile-empty">{t("stop.error")}</span>}
+      {/* Times not in yet: two grey rows where they will be. */}
+      {!next && !failure.show &&
         [0, 1].map((i) => (
           <span key={i} className="skeleton-tile-row" aria-hidden="true">
             <span className="skeleton skeleton-lead" />

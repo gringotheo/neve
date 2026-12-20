@@ -4,6 +4,8 @@
 // src/test), so a probe shows the same page the tests see.
 //   --signed-in            the account with one pass
 //   --favourites 1         Victor Hugo + line A as favourites (home cards, "Mes lignes")
+//   --lang fr|en           app language (settings store)
+//   --now 2023-09-30T10:00 the page clock starts there (longest date label: "sam. 30 sept.")
 //   --stop 1 / --air 1     Victor Hugo's departures / Grenoble's air quality from the fixtures
 import { createServer } from "vite";
 
@@ -39,6 +41,10 @@ export async function setup({ page, signedIn, options }) {
   if (options.favourites) await m.seedFavourites(page);
   if (options.stop) await m.mockStop(page);
   if (options.air) await m.mockAir(page);
+  if (options.lang) {
+    await page.addInitScript((language) => localStorage.setItem("m_alt_settings", JSON.stringify({ state: { language }, version: 0 })), options.lang);
+  }
+  if (options.now) await page.clock.install({ time: new Date(options.now) });
 }
 
 /** Nothing calls this: probe.mjs ends with process.exit and a Playwright worker exits on its own. */

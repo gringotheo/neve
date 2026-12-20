@@ -2783,7 +2783,7 @@ button.soft-pill {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   padding: 0 12px;
   border: 0;
   font: inherit;
@@ -2803,7 +2803,7 @@ button.soft-pill {
 }
 
 .when-date > svg:nth-of-type(2) {
-  margin-left: -4px; /* 4 px from the text: the longest labels need the room at 360 px */
+  margin-left: -2px; /* 4 px from the text: the longest labels need the room at 360 px */
   color: var(--muted);
   transform: rotate(90deg);
 }
@@ -2813,9 +2813,9 @@ button.soft-pill {
   white-space: nowrap;
 }
 
-/* ‹ hour › in one field (P2). No overflow clipping: presses and rings stay whole. */
+/* ‹ hour › in one field. No overflow clipping: presses and rings stay whole. */
 .when-hour {
-  flex: 0 0 156px;
+  flex: 0 0 auto; /* its own width: a fixed one took room the date's caret needs at 360 px */
   display: flex;
   align-items: center;
 }
@@ -2851,6 +2851,7 @@ button.soft-pill {
 .when-hour-value {
   flex: 1;
   gap: 6px;
+  padding: 0; /* the arrows already leave 12 px around it: 360 px needs the width for the date */
   color: var(--text) !important;
   font: inherit;
   font-size: 15px;
@@ -3258,7 +3259,7 @@ button.soft-pill {
 }
 
 .route-when {
-  gap: 8px;
+  gap: 6px;
 }
 
 .route-when .when-date {
