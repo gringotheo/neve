@@ -153,7 +153,7 @@ function Field({ label, value, onChange, hint, error, placeholder, inputMode = "
         aria-describedby={note ? noteId : undefined}
       />
       {note && (
-        <span id={noteId} className={error ? "edit-error" : "edit-hint"} role={error ? "alert" : undefined}>
+        <span id={noteId} className={error ? "error-text edit-error" : "edit-hint"} role={error ? "alert" : undefined}>
           {note}
         </span>
       )}
@@ -194,7 +194,7 @@ function RemoveButton({ label, question, onConfirm, busy }: { label: string; que
 
 const Failed = ({ text }: { text: string | null }) =>
   text ? (
-    <p className="edit-error" role="alert">
+    <p className="error-text edit-error" role="alert">
       {text}
     </p>
   ) : null;
@@ -583,7 +583,7 @@ function ScanTile({
           }}
         >
           <span>
-            <CloseIcon size={14} />
+            <CloseIcon size={16} />
           </span>
         </button>
       </div>
@@ -789,7 +789,7 @@ function StudentBody({ accountId, onDone }: { accountId: string; onDone: (saved:
               title={t(`account.edit.student_${v}`)}
               onClick={() => setType(v)}
               buttonProps={{ role: "radio", "aria-checked": type === v }}
-              trailing={type === v ? <CheckIcon size={20} /> : undefined}
+              trailing={type === v ? <CheckIcon size={16} /> : undefined}
             />
           ))}
         </ListGroup>

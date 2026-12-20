@@ -20,13 +20,13 @@ export function StarButton({ label, on, onToggle }: { label: string; on: boolean
   return (
     <button
       type="button"
-      className="icon-button soft star-button"
+      className="icon-button star-button"
       aria-label={label}
       aria-pressed={on}
       data-burst={burst || undefined}
       onClick={click}
     >
-      <StarIcon size={21} filled={on} />
+      <StarIcon size={20} filled={on} />
     </button>
   );
 }

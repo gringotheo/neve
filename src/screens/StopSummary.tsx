@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { SkeletonRows } from "../components/Skeleton";
 import { useShapeRules, useStopRoutes, useStops } from "../hooks/useNetwork";
 import { useDepartures } from "../hooks/useDepartures";
+import { useHeldError } from "../hooks/useHeldError";
 import { useFavorites } from "../store/favorites";
 import { StarButton } from "../components/StarButton";
-import { BackIcon, BusIcon, CloseIcon, NavigateIcon, TrainIcon, TramIcon } from "../components/Icons";
+import { BackIcon, BusIcon, CloseIcon, NavigateIcon, OfflineIcon, TrainIcon, TramIcon } from "../components/Icons";
 import { useNavigate } from "react-router-dom";
 import { useTrip } from "../store/trip";
 import { StopDepartures } from "../components/Departures";
@@ -83,6 +84,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const heading = useRef<HTMLHeadingElement>(null);
   const stops = useStops();
   const { rows, now, isLoading, isError, refetch, staleMinutes } = useDepartures(code, 2);
+  const failure = useHeldError(isError, !!rows, code);
   const starredLines = useFavorites((s) => s.lines);
   const starred = useMemo(() => new Set(starredLines), [starredLines]);
   const allGroups = useMemo(() => (rows ? groupByLine(rows, starred) : undefined), [rows, starred]);
@@ -144,11 +146,18 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
           The lines strip under the name, then the disruptions, then the departures. */}
       <StopLines code={code} />
       {alerts.ranked.length > 0 && <AlertList alerts={alerts.ranked} routes={alerts.sorted} />}
-      {isLoading && <SkeletonRows kind="departures" count={4} label={t("stop.loading")} />}
-      {isError && (
+      {isLoading && !failure.show && <SkeletonRows kind="departures" count={4} label={t("stop.loading")} />}
+      {failure.show && (
         <div className="stop-error">
-          <p className="error-text">{t("stop.error")}</p>
-          <button type="button" className="text-button" onClick={() => void refetch()}>
+          <p className="error-text" role="alert">{t("stop.error")}</p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              failure.retry();
+              void refetch();
+            }}
+          >
             {t("stop.retry")}
           </button>
         </div>
@@ -156,7 +165,10 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
       {/* No fresh data for 2 min (tunnel, no signal): the times are old, say since when (M2). */}
       {staleMinutes !== null && (
         <div className="stop-stale" role="status">
-          <span>{t("stop.stale", { count: staleMinutes })}</span>
+          <span className="offline-note">
+            <OfflineIcon size={16} />
+            <span>{t("stop.stale", { count: staleMinutes })}</span>
+          </span>
           <button type="button" className="text-button" onClick={() => void refetch()}>
             {t("stop.retry")}
           </button>

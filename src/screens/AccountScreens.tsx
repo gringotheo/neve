@@ -234,7 +234,7 @@ function Check({ state }: { state: CheckState }) {
   const { t } = useTranslation();
   if (state === "none") return null;
   return (
-    <span className="account-chip" data-tone={state === "validated" ? "ok" : "warn"}>
+    <span className="chip" data-tone={state === "validated" ? "ok" : "warn"}>
       {t(state === "validated" ? "account.validated" : "account.notValidated")}
     </span>
   );
@@ -243,10 +243,10 @@ function Check({ state }: { state: CheckState }) {
 /** The licence's state on its Profil row; "sent" = just the chevron. */
 function LicenceChip({ state }: { state: LicenceState }) {
   const { t } = useTranslation();
-  if (state === "sent") return <ChevronIcon size={18} />;
+  if (state === "sent") return <ChevronIcon size={16} />;
   const key = state === "checking" ? "checking" : state === "validated" ? "licenceValidated" : "licenceExpired";
   return (
-    <span className="account-chip" data-tone={state === "expired" ? "warn" : "ok"}>
+    <span className="chip" data-tone={state === "expired" ? "warn" : "ok"}>
       {t(`account.edit.${key}`)}
     </span>
   );
@@ -305,7 +305,7 @@ export function ProfileScreen() {
         title={t(`account.edit.${ADDRESS_TITLE[which]}`)}
         subtitle={sub(which, line ?? add)}
         onClick={a ? () => setEditing({ kind: "address", which, current: a[which] }) : undefined}
-        trailing={a ? <ChevronIcon size={18} /> : undefined}
+        trailing={a ? <ChevronIcon size={16} /> : undefined}
       />
     );
   };
@@ -334,7 +334,7 @@ export function ProfileScreen() {
                 title={t("account.email")}
                 subtitle={p.email}
                 trailing={
-                  <span className="account-chip" data-tone={p.emailVerified ? "ok" : "warn"}>
+                  <span className="chip" data-tone={p.emailVerified ? "ok" : "warn"}>
                     {t(p.emailVerified ? "account.emailVerified" : "account.emailUnverified")}
                   </span>
                 }
@@ -344,7 +344,7 @@ export function ProfileScreen() {
               title={t("account.phone")}
               subtitle={sub("phone", p.phone ?? add)}
               onClick={() => setEditing({ kind: "phone", current: p.phone })}
-              trailing={<ChevronIcon size={18} />}
+              trailing={<ChevronIcon size={16} />}
             />
           </ListGroup>
           <Section title={t("account.edit.myData")}>
@@ -354,19 +354,19 @@ export function ProfileScreen() {
                   title={t("account.edit.oura")}
                   subtitle={sub("oura", p.oura ?? add)}
                   onClick={() => setEditing({ kind: "oura", current: p.oura })}
-                  trailing={<ChevronIcon size={18} />}
+                  trailing={<ChevronIcon size={16} />}
                 />
                 <ListRow
                   title={t("account.edit.plate")}
                   subtitle={sub("plate", p.plate ? plateLook(p.plate) : add)}
                   onClick={() => setEditing({ kind: "plate", current: p.plate })}
-                  trailing={<ChevronIcon size={18} />}
+                  trailing={<ChevronIcon size={16} />}
                 />
                 <ListRow
                   title={t("account.edit.licence")}
                   subtitle={sub("licence", p.licence ? (p.licence.reference ?? undefined) : add)}
                   onClick={() => setEditing({ kind: "licence", current: p.licence })}
-                  trailing={p.licence ? <LicenceChip state={p.licence.state} /> : <ChevronIcon size={18} />}
+                  trailing={p.licence ? <LicenceChip state={p.licence.state} /> : <ChevronIcon size={16} />}
                 />
                 {addressRow("HOME")}
                 {addressRow("INVOICING")}
@@ -424,12 +424,12 @@ function BenefitList({
                 {b.extras.map((x) =>
                   x.validated ? (
                     <span key={x.kind} className="account-extra-ok">
-                      <CheckIcon size={14} />
+                      <CheckIcon size={16} />
                       {t("account.proofValidated", { proof: t(`account.proof.${x.kind}`) })}
                     </span>
                   ) : sent === x.kind ? (
                     <span key={x.kind} className="account-copied account-saved">
-                      <CheckIcon size={14} />
+                      <CheckIcon size={16} />
                       {t("account.edit.sent")}
                     </span>
                   ) : action && x === todo ? (
@@ -440,7 +440,7 @@ function BenefitList({
                   ) : x.kind === "qf" && !action ? (
                     <span key={x.kind} className="account-extra-site">
                       {t("account.onMSite")}
-                      <ExternalIcon size={14} />
+                      <ExternalIcon size={16} />
                     </span>
                   ) : (
                     <span key={x.kind}>{t(`account.proof.${x.kind}`)}</span>
@@ -568,7 +568,7 @@ export function OrdersScreen() {
                       trailing={
                         <>
                           {o.state !== "paid" && (
-                            <span className="account-chip" data-tone="plain">
+                            <span className="chip" data-tone="plain">
                               {t(o.state === "canceled" ? "account.canceled" : "account.pending")}
                             </span>
                           )}
@@ -658,7 +658,7 @@ export function OrderScreen() {
               </span>
               <span className="account-sub">{`${fmt.date(o.at)} · ${fmt.time(o.at)}`}</span>
             </span>
-            <span className="account-chip" data-tone={o.state === "paid" ? "ok" : "plain"}>
+            <span className="chip" data-tone={o.state === "paid" ? "ok" : "plain"}>
               {t(o.state === "paid" ? "account.paid" : o.state === "canceled" ? "account.canceled" : "account.pending")}
             </span>
           </section>

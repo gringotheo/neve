@@ -8,6 +8,7 @@ import { nearestStops, pickNearby } from "../lib/nearby";
 import { walkMinutes } from "../lib/leave";
 import { BackIcon, CloseIcon, ExternalIcon, NavigateIcon, PlayIcon, WalkIcon } from "../components/Icons";
 import { PoiTile } from "../components/PoiTile";
+import { useHeldError } from "../hooks/useHeldError";
 import { useCamVideos, useParkingLive, usePois } from "../hooks/usePois";
 import { citizFree, parkingFree, parsePoiKey, pinIcon, poiKey, type CamPoi, type CitizCar, type Poi, type PlugType } from "../lib/poi";
 import { withCamVideos } from "../lib/sharedMobility";
@@ -34,6 +35,7 @@ export function PoiSummary({ poiKey: key, onClose, onBack }: Props) {
   const parsed = parsePoiKey(key);
   // Fetched even when its layer is off (a link straight to the card).
   const list = usePois(parsed?.kind ?? null);
+  const failure = useHeldError(list.isError, !!list.data, key);
   const live = useParkingLive(parsed?.kind === "parking");
   // Webcams: which have a video now, each minute while the card is open (232 bytes).
   const videos = useCamVideos(parsed?.kind === "cam");
@@ -101,11 +103,18 @@ export function PoiSummary({ poiKey: key, onClose, onBack }: Props) {
         )}
       </div>
 
-      {list.isLoading && <SkeletonRows kind="rows" count={3} label={t("stop.loading")} />}
-      {list.isError && (
+      {list.isLoading && !failure.show && <SkeletonRows kind="rows" count={3} label={t("stop.loading")} />}
+      {failure.show && (
         <div className="stop-error">
-          <p className="error-text">{t("poi.error")}</p>
-          <button type="button" className="text-button" onClick={() => void list.refetch()}>
+          <p className="error-text" role="alert">{t("poi.error")}</p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              failure.retry();
+              void list.refetch();
+            }}
+          >
             {t("stop.retry")}
           </button>
         </div>
@@ -154,7 +163,7 @@ export function PoiSummary({ poiKey: key, onClose, onBack }: Props) {
             {poi.plugTypes.length > 0 && (
               <ul className="poi-chips" aria-label={t("poi.plugTypes")}>
                 {poi.plugTypes.map((p) => (
-                  <li key={p}>{t(PLUG_KEYS[p])}</li>
+                  <li key={p} className="chip">{t(PLUG_KEYS[p])}</li>
                 ))}
               </ul>
             )}
@@ -278,7 +287,7 @@ function CitizCars({ cars }: { cars: CitizCar[] }) {
               <strong>{c.model}</strong>
               <span className="muted">{[engine, fuel].filter(Boolean).join(" · ")}</span>
             </span>
-            <span className="poi-car-state">{t(`poi.citiz.car.${c.state}`)}</span>
+            <span className="chip poi-car-state">{t(`poi.citiz.car.${c.state}`)}</span>
           </li>
         );
       })}

@@ -147,7 +147,7 @@ export function ModalSheet({ open, onClose, title, closeLabel, children, focusab
           <h2 id={titleId} className="modal-title">
             {title}
           </h2>
-          <button type="button" className="modal-close" aria-label={closeLabel} onClick={onClose}>
+          <button type="button" className="icon-button" aria-label={closeLabel} onClick={onClose}>
             <CloseIcon size={20} />
           </button>
         </div>

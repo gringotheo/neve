@@ -102,7 +102,7 @@ export function ScheduleScreen({ onSearchingChange }: { onSearchingChange?: (sea
       {/* Pinned at the top of the phone sheet while the lines scroll. */}
       <div className="schedule-search-row" data-sheet-sticky="">
         <div className="search-field schedule-search">
-          <SearchIcon size={18} />
+          <SearchIcon size={16} />
           <input
             type="search"
             aria-label={t("schedule.search")}
@@ -124,7 +124,7 @@ export function ScheduleScreen({ onSearchingChange }: { onSearchingChange?: (sea
 
       {routes.isError && !routes.data && (
         <div className="stop-error">
-          <p className="error-text">{t("map.linesError")}</p>
+          <p className="error-text" role="alert">{t("map.linesError")}</p>
           <button type="button" className="text-button" onClick={() => void routes.refetch()}>
             {t("stop.retry")}
           </button>
@@ -294,10 +294,10 @@ export function TimetablePanel({ routeId, stopCode, dir, onDir, onStops, onStop,
           calendar or wheel. ‹ › page earlier / later inside the hour field. */}
       <div className="when">
         <button type="button" className="when-date" aria-haspopup="dialog" onClick={() => setPicker("date")}>
-          <CalendarIcon />
+          <CalendarIcon size={16} />
           <span className="sr-only">{t("schedule.date")} : </span>
           <span className="when-text">{dateLabel}</span>
-          <ChevronIcon size={14} />
+          <ChevronIcon size={16} />
         </button>
         <div className="when-hour">
           <button
@@ -309,7 +309,7 @@ export function TimetablePanel({ routeId, stopCode, dir, onDir, onStops, onStop,
             <BackIcon size={20} />
           </button>
           <button type="button" className="when-hour-value" aria-haspopup="dialog" onClick={() => setPicker("hour")}>
-            <ClockIcon size={18} />
+            <ClockIcon size={16} />
             <span className="sr-only">{t("schedule.hour")} : </span>
             {hhmm(at.minutes)}
           </button>
@@ -341,7 +341,7 @@ export function TimetablePanel({ routeId, stopCode, dir, onDir, onStops, onStop,
       {table.isLoading && <SkeletonRows kind="table" count={8} label={t("line.loading")} />}
       {table.isError && !table.data && (
         <div className="stop-error">
-          <p className="error-text">{t("line.error")}</p>
+          <p className="error-text" role="alert">{t("line.error")}</p>
           <button type="button" className="text-button" onClick={() => void table.refetch()}>
             {t("stop.retry")}
           </button>

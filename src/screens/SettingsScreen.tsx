@@ -80,7 +80,7 @@ export function SettingsScreen() {
                 title={<span lang={value}>{label}</span>}
                 onClick={() => setLanguage(value)}
                 buttonProps={{ role: "radio", "aria-checked": language === value }}
-                trailing={language === value ? <CheckIcon size={20} /> : undefined}
+                trailing={language === value ? <CheckIcon size={16} /> : undefined}
               />
             ))}
           </ListGroup>

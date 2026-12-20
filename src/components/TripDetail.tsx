@@ -7,7 +7,7 @@ import { useDisruptions } from "../hooks/useDisruptions";
 import { useShapeRules } from "../hooks/useNetwork";
 import { LineBadge } from "./LineBadge";
 import { AlertList } from "./StopAlerts";
-import { BackIcon, BikeIcon, ChevronIcon, PinIcon, StartIcon, TramIcon, WalkIcon } from "./Icons";
+import { BackIcon, BikeIcon, ChevronIcon, OfflineIcon, PinIcon, StartIcon, TramIcon, WalkIcon } from "./Icons";
 import { badgeText } from "../lib/lineBadge";
 import { shapeFor } from "../lib/lineGroups";
 import { kindAndName, lineKind } from "../lib/lineLinks";
@@ -99,7 +99,12 @@ export function TripDetail({
             Démarrer it wrapped at 360 px. */}
         {offline ? (
           // A trip asked before the network went: its times may be past, so no countdown.
-          savedWhenText && <p className="trip-detail-saved">{savedWhenText}</p>
+          savedWhenText && (
+            <p className="offline-note trip-detail-saved">
+              <OfflineIcon size={16} />
+              <span>{savedWhenText}</span>
+            </p>
+          )
         ) : status.leave !== null ? (
           <p className="trip-detail-status">
             {leaveText(t, status.leave, i18n.language)}
@@ -348,7 +353,7 @@ function RideStep({
               onClick={() => setOpen((o) => !o)}
             >
               {t("route.stopCount", { count: leg.stops })} · {durationText(t, leg.minutes)}
-              <ChevronIcon size={14} />
+              <ChevronIcon size={16} />
             </button>
           ) : (
             <span>

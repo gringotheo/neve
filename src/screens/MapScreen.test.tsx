@@ -353,8 +353,38 @@ describe("map screen: tapping a stop", () => {
   it("offers to retry when departures can't be loaded", async () => {
     vi.stubGlobal("fetch", vi.fn(apiFetch({ "/clusters/SEM%3AGENVH/stoptimes": { error: "Missing origin header" } })));
     renderMap("/?arret=SEM%3AGENVH");
-    expect(await screen.findByText("Impossible de charger les départs de cet arrêt.", undefined, { timeout: 4000 })).toBeInTheDocument();
+    expect(await screen.findByRole("alert", undefined, { timeout: 4000 })).toHaveTextContent("Impossible de charger les départs de cet arrêt.");
     expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
+  });
+
+  it("a stop whose first load failed keeps the same alert through polls, announces a new failure after Réessayer, clears on success", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const ok = apiFetch();
+      let failing = true;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((input: RequestInfo | URL) =>
+          failing && String(input).includes("/stoptimes") ? Promise.resolve(new Response("{}", { status: 500 })) : ok(input)
+        )
+      );
+      renderMap("/?arret=SEM%3AGENVH");
+      const first = await screen.findByRole("alert", undefined, { timeout: 4000 });
+      expect(first).toHaveTextContent("Impossible de charger les départs de cet arrêt.");
+      await vi.advanceTimersByTimeAsync(31_000);
+      await vi.advanceTimersByTimeAsync(31_000);
+      // Two failed polls later: the very same element (no unmount, so no new announcement).
+      expect(screen.getByRole("alert")).toBe(first);
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "Réessayer" }));
+      const second = await screen.findByRole("alert", undefined, { timeout: 4000 });
+      expect(second).not.toBe(first);
+      failing = false;
+      await vi.advanceTimersByTimeAsync(31_000);
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("closes the stop when the empty map is tapped", async () => {
@@ -753,6 +783,7 @@ describe("stop: real time that stopped updating", () => {
       offline = true; // a tunnel: every refresh fails from now on
       await vi.advanceTimersByTimeAsync(150_000);
       expect(await screen.findByText("Pas de mise à jour depuis 2 min")).toBeInTheDocument();
+      expect(screen.getByText("Pas de mise à jour depuis 2 min").closest(".offline-note")?.querySelector("svg")).toBeInTheDocument();
       expect(within(screen.getByRole("list", { name: "Prochains départs" })).queryAllByRole("img", { name: "temps réel" })).toHaveLength(0);
       offline = false;
       await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: "Réessayer" }));

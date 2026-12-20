@@ -291,7 +291,7 @@ a.account-external,
 }
 
 /* Links drawn as buttons squash like one: `a.primary-button` (Titres' Valider / Contrôle), the
-   round back links (`a.icon-button`), the map's gear (`a.map-settings`), `a.text-button` and
+   back links (`a.icon-button`), the map's gear (`a.map-settings`), `a.text-button` and
    `a.account-external`. Line logos are links too: they squash like a button. The rows and cards
    of scrolling lists that are buttons are left out here (see "Pressing a row of a scrolling
    list"): overriding `animation` on :active instead would restart their cascade on release. */
@@ -659,29 +659,6 @@ a.stop-row:active::before,
   line-height: 1.15;
 }
 
-/* Same ✕ as a stop's (44 px soft square: one close button everywhere); white on
-   the grey menu sheet like the grey one on a white card. */
-.modal-close {
-  position: relative;
-  width: var(--touch);
-  height: var(--touch);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-}
-
-/* 44 px touch area around the 34 px circle. */
-.modal-close::before {
-  content: "";
-  position: absolute;
-  inset: -5px;
-}
-
 .modal-body {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -882,16 +859,6 @@ a.stop-row:active::before,
   font-size: 13px;
 }
 
-/* Soft rounded squares (☆, ✕). */
-.stop-head .icon-button {
-  border-radius: var(--radius-md);
-}
-
-.stop-head .star-button {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .icon-button.soft {
   background: var(--surface-2);
 }
@@ -905,8 +872,11 @@ a.stop-row:active::before,
   gap: 8px;
 }
 
+/* Every error: load failures and form messages (the words carry it, colour only adds). */
 .error-text {
   margin: 0;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--warn);
 }
 
@@ -962,6 +932,40 @@ a.stop-row:active::before,
   gap: 8px;
 }
 
+/* The one chip: status words ("Validée", "Valable") and small facts (plug types). */
+.chip {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* Tones: "Validée" (default), "Non vérifié", "Annulée". The warn text stays --text, not --warn: --warn on --warn-soft is 4.44:1 (fails AA), same as the alerts. */
+.chip[data-tone="warn"] {
+  background: var(--warn-soft);
+}
+
+.chip[data-tone="plain"] {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+/* The one look of "offline / out of date" notes: cloud icon, then the text. */
+.offline-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.offline-note > svg {
+  flex-shrink: 0;
+}
+
 .saved-note {
   /* Out of the row's height: the note appearing (offline) must not push the page down 4 px. */
   position: absolute;
@@ -969,11 +973,6 @@ a.stop-row:active::before,
   right: 0;
   transform: translateY(-50%);
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--muted);
   text-align: right;
 }
 
@@ -1004,7 +1003,6 @@ a.stop-row:active::before,
 
 /* ---------- Home sheet ---------- */
 
-/* Round 40–48 px button: profile, back. */
 .favourites {
   display: flex;
   flex-direction: column;
@@ -1503,7 +1501,9 @@ mark.match {
   padding-top: 2px;
 }
 
-.star-button[aria-pressed="true"] {
+/* The ☆ in a stop's and a line's header: soft teal, on or off (the fill shows the state). */
+.icon-button.star-button {
+  background: var(--accent-soft);
   color: var(--accent);
 }
 
@@ -1534,7 +1534,7 @@ mark.match {
   100% { transform: scale(1); }
 }
 
-/* The star grows inside its circle: the button itself would be cut by the sheet's top edge. */
+/* The star grows inside its square: the button itself would be cut by the sheet's top edge. */
 .star-button[data-burst] svg {
   animation: star-burst var(--dur-normal) var(--ease-out);
 }
@@ -1802,7 +1802,7 @@ a.stop-row:focus-visible {
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   text-decoration: none;
@@ -1955,12 +1955,6 @@ a.stop-row:focus-visible {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-/* The sheets' ‹ (rounded square); white here, the page behind is snow. */
-.settings-header .icon-button {
-  border-radius: var(--radius-md);
-  background: var(--surface);
 }
 
 .settings-header h1 {
@@ -2459,10 +2453,6 @@ div.info-card {
   background: none;
 }
 
-.line-head .icon-button {
-  border-radius: var(--radius-md);
-}
-
 .line-title {
   flex: 1;
   min-width: 0;
@@ -2492,12 +2482,6 @@ div.info-card {
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
-}
-
-.line-head .star-button {
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 /* The long rail in the line's colour, one dot per stop; your stop highlighted. */
@@ -2799,8 +2783,8 @@ button.soft-pill {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 12px;
   border: 0;
   font: inherit;
   font-size: 15px;
@@ -2808,13 +2792,18 @@ button.soft-pill {
   text-align: left;
 }
 
-.when-date > svg:first-child,
+.when-date > svg,
 .when-hour-value > svg {
-  color: var(--accent);
   flex-shrink: 0;
 }
 
+.when-date > svg:first-child,
+.when-hour-value > svg {
+  color: var(--accent);
+}
+
 .when-date > svg:nth-of-type(2) {
+  margin-left: -4px; /* 4 px from the text: the longest labels need the room at 360 px */
   color: var(--muted);
   transform: rotate(90deg);
 }
@@ -3248,10 +3237,6 @@ button.soft-pill {
   gap: 8px;
 }
 
-.route-field {
-  height: 48px;
-}
-
 /* The accent colour and the locate icon, like the map's button. */
 .route-field[data-me] {
   color: var(--accent);
@@ -3260,10 +3245,6 @@ button.soft-pill {
 .route-field[data-me] input {
   color: var(--accent);
   font-weight: 700;
-}
-
-.route-swap {
-  border-radius: var(--radius-md);
 }
 
 .route-swap:disabled {
@@ -3472,10 +3453,6 @@ button.soft-pill {
   row-gap: 4px;
 }
 
-.trip-detail-head .icon-button {
-  border-radius: var(--radius-md);
-}
-
 /* 🗺 at the end of the legs strip (T3): lowers the sheet onto the route. */
 .trip-detail-head p {
   margin: 0;
@@ -3510,8 +3487,6 @@ button.soft-pill {
 .trip-detail-saved {
   flex-basis: 100%;
   margin: 0;
-  font-size: 14px;
-  color: var(--muted);
 }
 
 .trip-detail-head .trip-detail-status[data-warn] {
@@ -3836,11 +3811,7 @@ button.soft-pill {
 }
 
 .poi-chips li {
-  padding: 6px 12px;
-  border-radius: 999px;
   background: var(--surface);
-  font-size: 14px;
-  font-weight: 700;
 }
 
 .poi-facts {
@@ -3976,14 +3947,9 @@ button.soft-pill {
   font-size: 13px;
 }
 
-/* Same chip as the plug types; a booked car reads quieter (still AA: text colour unchanged). */
+/* A booked car reads quieter than a free one (still AA: text colour unchanged). */
 .poi-car-state {
-  padding: 4px 10px;
-  border-radius: 999px;
   background: var(--line);
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 .poi-cars li[data-state="free"] .poi-car-state {
@@ -4171,12 +4137,6 @@ a.poi-action {
 
 .ticket-status {
   flex-shrink: 0;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  font-size: 13px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 
 .ticket-status[data-status="riding"] {
@@ -4572,28 +4532,6 @@ a.poi-action {
   color: var(--muted);
 }
 
-/* "Validée", "Non vérifié", "Annulée". */
-.account-chip {
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 800;
-  white-space: nowrap;
-  background: var(--accent-soft);
-  color: var(--text);
-}
-
-/* Text colour, not --warn: --warn on --warn-soft is 4.44:1 (fails AA); same as the alerts. */
-.account-chip[data-tone="warn"] {
-  background: var(--warn-soft);
-  color: var(--text);
-}
-
-.account-chip[data-tone="plain"] {
-  background: var(--bg);
-  color: var(--muted);
-}
-
 .account-extras {
   display: flex;
   flex-direction: column;
@@ -4696,7 +4634,7 @@ a.poi-action {
   text-decoration: line-through;
 }
 
-.account-card .account-chip {
+.account-card .chip {
   margin-left: auto;
 }
 
@@ -4808,13 +4746,13 @@ a.poi-action {
 .edit-field input {
   box-sizing: border-box;
   width: 100%;
-  height: 52px;
+  height: 50px;
   padding: 0 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
-  font-size: 17px; /* ≥ 16px: no iOS zoom on focus */
+  font-size: 16px; /* ≥ 16px: no iOS zoom on focus */
   font-weight: 600;
   outline: 0;
 }
@@ -4865,13 +4803,6 @@ a.poi-action {
 /* Phone: number ⇄ code swap fades in, like a sheet's backdrop (not on the sheet's first show). */
 .edit-form[data-swapped] {
   animation: fade-in var(--dur-normal) var(--ease-out) both;
-}
-
-.edit-error {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--warn);
 }
 
 /* Secondary actions under the main button: plain words, 44 px tall. */
@@ -5065,13 +4996,13 @@ a.poi-action {
 
 .edit-confirm-button {
   flex: 1;
-  height: 48px;
+  height: 52px;
   border: 0;
   border-radius: var(--radius-md);
   background: var(--accent-soft);
   color: var(--text);
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .edit-confirm-button[data-tone="warn"] {

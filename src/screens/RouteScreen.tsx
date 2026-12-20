@@ -639,16 +639,16 @@ function TripOptions() {
     <div className="route-options">
       <div className="when route-when">
         <button type="button" className="when-date" aria-haspopup="dialog" onClick={() => setPicker("date")}>
-          <CalendarIcon />
+          <CalendarIcon size={16} />
           <span className="sr-only">{t("route.date")} : </span>
           <span className="when-text">{dayLabel(i18n.language, at.date)}</span>
-          <ChevronIcon size={14} />
+          <ChevronIcon size={16} />
         </button>
         <button type="button" className="when-date route-hour" aria-haspopup="dialog" onClick={() => setPicker("hour")}>
-          <ClockIcon size={18} />
+          <ClockIcon size={16} />
           <span className="sr-only">{t("route.hour")} : </span>
           <span className="when-text">{t(kind === "arrive" ? "route.hourArrive" : "route.hourDepart", { time })}</span>
-          <ChevronIcon size={14} />
+          <ChevronIcon size={16} />
         </button>
       </div>
       <DateSheet

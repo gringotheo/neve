@@ -143,7 +143,7 @@ export function LineSummary({ routeId, stopCode, towards, dir, onDir, onFiche, o
       {table.isLoading && <SkeletonRows kind="rail" count={8} label={t("line.loading")} />}
       {table.isError && !table.data && (
         <div className="stop-error">
-          <p className="error-text">{t("line.error")}</p>
+          <p className="error-text" role="alert">{t("line.error")}</p>
           <button type="button" className="text-button" onClick={() => void table.refetch()}>
             {t("stop.retry")}
           </button>

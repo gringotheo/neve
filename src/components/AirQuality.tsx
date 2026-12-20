@@ -33,7 +33,7 @@ export function AirRow() {
           {/* Tomorrow's level: the town is always Grenoble, so it isn't repeated here. */}
           {tomorrow && <span className="muted">{t("air.rowSub", { level: level(tomorrow) })}</span>}
         </span>
-        <ChevronIcon size={18} />
+        <ChevronIcon size={16} />
       </button>
       <ModalSheet open={open} onClose={() => setOpen(false)} title={t("air.title")} closeLabel={t("air.close")} focusableBody>
         {/* Canvas AqSheet: equal days, the forecast folded, the same grey

@@ -32,7 +32,7 @@ export function TicketLineBadge({ gtfsId, size = 24 }: { gtfsId: string | null; 
 export function TicketStatus({ summary }: { summary: TicketSummary }) {
   const { t } = useTranslation();
   return (
-    <span className="ticket-status" data-status={summary.status}>
+    <span className="chip ticket-status" data-status={summary.status}>
       {t(`tickets.status.${summary.status}`)}
     </span>
   );

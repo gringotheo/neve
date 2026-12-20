@@ -328,7 +328,7 @@ export function MapStage() {
 
   const gear = (
     <Link to="/reglages" className="map-settings" aria-label={t("map.settings")}>
-      <SettingsIcon size={22} />
+      <SettingsIcon size={20} />
     </Link>
   );
   const buttons = (
@@ -520,7 +520,7 @@ function HomeSheet({ onSearchingChange }: { onSearchingChange?: (searching: bool
     <div className="home-sheet">
       <div className="search-row" data-sheet-sticky="">
         <div className="search-field">
-          <SearchIcon size={18} />
+          <SearchIcon size={16} />
           <input
             ref={search}
             type="search"
@@ -585,7 +585,7 @@ function HomeSheet({ onSearchingChange }: { onSearchingChange?: (searching: bool
             <li>
               {/* "Ajouter" leads to the search field: find a stop, then tap its ☆. */}
               <button ref={addTile} type="button" className="tile tile-add" onClick={() => search.current?.focus()}>
-                <PlusIcon size={22} />
+                <PlusIcon size={20} />
                 {t("home.add")}
               </button>
             </li>

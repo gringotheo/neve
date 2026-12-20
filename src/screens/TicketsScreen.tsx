@@ -93,7 +93,7 @@ function TicketList() {
 function OfflineNote() {
   const { t } = useTranslation();
   return (
-    <p className="saved-note" role="status">
+    <p className="offline-note saved-note" role="status">
       <OfflineIcon size={16} />
       <strong>{t("map.offline")}</strong>
     </p>
