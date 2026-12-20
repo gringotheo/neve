@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchPlannedStopTimes, fetchStopTimes, isNetworkTrouble } from "../api/client";
+import { ApiError, fetchPlannedStopTimes, fetchStopTimes, isNetworkTrouble } from "../api/client";
 import { buildDepartureRows } from "../lib/departures";
 import { useRoutes } from "./useNetwork";
 
@@ -17,9 +17,30 @@ export function useNowSeconds(everyMs = 10_000): number {
   return now;
 }
 
+/**
+ * Stops whose last finished live try (both attempts) was an error M itself sent. React Query
+ * clears a query's error when the next try starts (no data yet), so this is how a poll still
+ * knows that planned times are not the answer. Read in render by every component showing the
+ * stop, so they agree.
+ */
+const answeredWithError = new Set<string>();
+
 const stopTimesQuery = (code: string | null) => ({
   queryKey: ["stoptimes", code],
-  queryFn: ({ signal }: { signal: AbortSignal }) => fetchStopTimes(code!, signal),
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const data = await fetchStopTimes(code!, signal);
+    answeredWithError.delete(code!);
+    return data;
+  },
+  // One retry, as in lib/queryClient. It is spelled out here only to note the verdict once React
+  // Query gives up: a half-way answer (first attempt failed, retry pending) must not flip what
+  // the stop shows.
+  retry: (failures: number, e: unknown) => {
+    if (failures < 1) return true;
+    if (e instanceof ApiError) answeredWithError.add(code!);
+    else answeredWithError.delete(code!);
+    return false;
+  },
   enabled: !!code,
   staleTime: 20_000,
   refetchInterval: DEPARTURES_REFRESH_MS, // paused by React Query while the tab is hidden
@@ -46,7 +67,12 @@ export function useDepartures(code: string | null, perRow = 3) {
     staleTime: 60_000,
     retry: false,
   });
-  const data = query.data ?? (noLive ? planned.data : undefined);
+  // Planned times only exist after a network failure. While the next live try runs the query is
+  // pending again (no error), so keep showing them instead of flashing a skeleton; an error M
+  // itself sent still wins, also while the next try runs.
+  const mAnswered = !!code && answeredWithError.has(code);
+  const showPlanned = !query.data && !!planned.data && (query.isError ? noLive : !mAnswered);
+  const data = query.data ?? (showPlanned ? planned.data : undefined);
   const now = useNowSeconds();
   const index = useMemo(() => new Map((routes.data ?? []).map((r) => [r.id, r])), [routes.data]);
   const updatedAt = query.dataUpdatedAt / 1000;
@@ -57,13 +83,16 @@ export function useDepartures(code: string | null, perRow = 3) {
     // Old real time is only an estimate now: drawn like timetable times (no dot).
     return stale ? built.map((r) => ({ ...r, times: r.times.map((x) => ({ ...x, realtime: false })) })) : built;
   }, [data, index, now, perRow, stale]);
+  // Saved times that ran out (or none could be had) and their refresh failed: that is an error,
+  // not "no departures", which can't be known. Shown steadily, also while a live try runs.
+  const plannedGone = !query.data && planned.isError && !rows?.length;
   return {
-    rows,
+    rows: plannedGone ? undefined : rows,
     now,
-    isLoading: query.isLoading || (noLive && planned.isPending),
-    isError: query.isError && !query.data && (!noLive || planned.isError),
+    isLoading: !showPlanned && (query.isLoading || (noLive && planned.isPending)),
+    isError: !query.data && (query.isError ? !noLive || plannedGone : showPlanned && plannedGone),
     /** Times from the saved timetable: the stop's real time can't be had right now. */
-    planned: !!rows && noLive,
+    planned: !!rows && showPlanned,
     refetch: query.refetch,
     /** Minutes since the last successful update, when it's too old to call live; else null. */
     staleMinutes: stale ? Math.floor((now - updatedAt) / 60) : null,

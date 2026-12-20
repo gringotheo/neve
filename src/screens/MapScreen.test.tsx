@@ -52,8 +52,8 @@ function LocationProbe() {
   return <span data-testid="search">{search}</span>;
 }
 
-function renderMap(path = "/") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderMap(path = "/", retry: number | false = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -761,6 +761,140 @@ describe("stop: no network at all", () => {
       expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
       expect(within(list).queryAllByRole("img", { name: "temps réel" })).toHaveLength(0);
       expect(screen.queryByText("Impossible de charger les départs de cet arrêt.")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("planned times stay through each new live try", () => {
+  const MIDDAY = Date.UTC(2026, 10, 19, 11);
+  type Answer = "offline" | "m-error" | "ok";
+  // The app's real try is two attempts (retry 1, as in lib/queryClient): the tests below use it.
+  const LIST = 'ul[aria-label="Prochains départs"]';
+  const view = () =>
+    document.querySelector(".error-text")
+      ? "error"
+      : document.querySelector(".skeleton-departures")
+        ? "skeleton"
+        : document.querySelectorAll(`${LIST} li`).length
+          ? "rows"
+          : "none";
+  const live = () => document.querySelectorAll(`${LIST} .live-dot`).length;
+  const stub = (next: () => Answer, latency = 2000, plannedDown = () => false) => {
+    const ok = apiFetch();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/clusters/") && url.endsWith("/routes") && plannedDown()) return Promise.reject(new TypeError("offline"));
+        if (!url.includes("/stoptimes")) return ok(input);
+        const answer = next();
+        if (answer === "ok") return ok(input);
+        // A try takes a while to fail, as on a bad connection: the window where a skeleton could show.
+        return new Promise((resolve, reject) =>
+          setTimeout(() => (answer === "offline" ? reject(new TypeError("offline")) : resolve(new Response("{}", { status: 500 }))), latency)
+        );
+      })
+    );
+  };
+  const clock = () =>
+    vi.useFakeTimers({ now: MIDDAY, toFake: ["Date", "setTimeout", "clearTimeout", "setInterval", "clearInterval"], shouldAdvanceTime: true });
+  // Advance second by second, giving every view seen.
+  const watch = async (seconds: number, seen: string[] = []) => {
+    for (let i = 0; i < seconds; i++) {
+      await vi.advanceTimersByTimeAsync(1000);
+      const v = view();
+      if (seen[seen.length - 1] !== v) seen.push(v);
+    }
+    return seen;
+  };
+  // A try slower than the 10 s clock tick, so a re-render always lands between its two attempts.
+  const SLOW = 9500;
+  const planned = async (slow = false) => {
+    renderMap("/?arret=SEM%3AGENVH", 1); // the app's own default: one retry per try
+    if (slow) await vi.advanceTimersByTimeAsync(2 * SLOW + 3000);
+    await waitFor(() => expect(view()).toBe("rows"), { timeout: 12_000 });
+  };
+
+  it("stop: rows never turn into a skeleton during failed polls, then live data takes over", { timeout: 30_000 }, async () => {
+    clock();
+    try {
+      let answer: Answer = "offline";
+      stub(() => answer);
+      await planned();
+      expect(await watch(70)).toEqual(["rows"]);
+      expect(live()).toBe(0);
+      answer = "ok";
+      await vi.advanceTimersByTimeAsync(31_000);
+      await waitFor(() => expect(live()).toBeGreaterThan(0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stop: offline then M answering 500 goes straight from rows to the error, no skeleton, same alert through the polls, then offline brings rows back, then live", { timeout: 40_000 }, async () => {
+    clock();
+    try {
+      let answer: Answer = "offline";
+      stub(() => answer, SLOW);
+      await planned(true);
+      answer = "m-error";
+      const seen = await watch(60);
+      expect(seen).toEqual(["rows", "error"]);
+      const alert = document.querySelector(".error-text");
+      expect(await watch(70)).toEqual(["error"]);
+      expect(document.querySelector(".error-text")).toBe(alert);
+      answer = "offline";
+      expect(await watch(80)).toEqual(["error", "rows"]);
+      answer = "ok";
+      await vi.advanceTimersByTimeAsync(31_000);
+      await waitFor(() => expect(live()).toBeGreaterThan(0));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stop: a try that gets 500 first and then no network counts as no network: rows never drop", { timeout: 40_000 }, async () => {
+    clock();
+    try {
+      let answer: Answer = "offline";
+      let calls = 0;
+      stub(() => (answer === "offline" ? "offline" : calls++ % 2 === 0 ? "m-error" : "offline"), SLOW);
+      await planned(true);
+      answer = "m-error";
+      expect(await watch(120)).toEqual(["rows"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stop: planned times whose own refresh fails stay on screen without an error", { timeout: 40_000 }, async () => {
+    clock();
+    try {
+      let down = false;
+      stub(() => "offline", 2000, () => down);
+      await planned();
+      down = true;
+      expect(await watch(150)).toEqual(["rows"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("home card: rows stay through failed polls", { timeout: 30_000 }, async () => {
+    clock();
+    try {
+      useFavorites.setState({ stops: ["SEM:GENVH"] });
+      stub(() => "offline");
+      renderMap("/", 1);
+      const rowCount = () => document.querySelectorAll(".tile .tile-row").length;
+      await waitFor(() => expect(rowCount()).toBeGreaterThan(0), { timeout: 12_000 });
+      const count = rowCount();
+      for (let i = 0; i < 70; i++) {
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(rowCount()).toBe(count);
+      }
     } finally {
       vi.useRealTimers();
     }
