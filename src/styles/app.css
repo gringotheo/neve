@@ -161,9 +161,11 @@
 /* Map credits (ⓘ): bottom-LEFT of the visible map, just above the bottom sheet, following it
    (was bottom right, under the new + / −). Like the computer's. Never
    higher than below the map buttons; when the sheet is fully open it simply goes under it.
-   Required by the OpenStreetMap / OpenFreeMap licences. Opened, the text unfolds to the right. */
+   Required by the OpenStreetMap / OpenFreeMap licences. Opened, the text unfolds to the right and
+   on a phone stops 66 px before the screen's edge (8 px gap + 46 px button + 12 px edge), so
+   + / − hide none of it. */
 .map-stage .maplibregl-ctrl-bottom-right {
-  right: auto;
+  right: 66px;
   left: 0;
   bottom: min(var(--sheet-visible, 0px), calc(100% - 150px));
   transition: bottom var(--dur-normal) var(--ease-out);

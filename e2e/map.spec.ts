@@ -282,6 +282,69 @@ for (const [width, height] of [[390, 844], [360, 640]]) {
   });
 }
 
+// The open box must stop before the + / − buttons, or they hide words.
+for (const language of ["fr", "en"]) {
+  test(`open map credits end before the zoom buttons, every letter readable (${language})`, async ({ page }) => {
+    await page.addInitScript(
+      (saved) => localStorage.setItem("m_alt_settings", saved),
+      JSON.stringify({ state: { language }, version: 0 })
+    );
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/");
+    await waitForMap(page);
+    const credits = page.locator(".maplibregl-ctrl-attrib");
+    await page.locator(".maplibregl-ctrl-attrib-button").click();
+    await expect(credits.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+    await expect(credits).toContainText(language === "fr" ? "Données transport" : "Transit data");
+
+    for (const [width, height] of [[360, 640], [390, 844], [430, 932]]) {
+      await page.setViewportSize({ width, height });
+      // The sheet slides to its new height and the box follows: wait until both have stopped,
+      // with the box resting on the sheet (its 8 px margin).
+      let last = "";
+      await expect
+        .poll(
+          async () => {
+            const box = (await credits.boundingBox())!;
+            const sheet = (await page.locator(".sheet").boundingBox())!;
+            const now = JSON.stringify([box, sheet]);
+            const still = now === last && Math.abs(sheet.y - box.y - box.height - 8) < 1;
+            last = now;
+            return still;
+          },
+          { intervals: [300] }
+        )
+        .toBe(true);
+
+      const box = (await credits.boundingBox())!;
+      const zoom = (await page.locator(".map-zoom").boundingBox())!;
+      expect.soft(box.x + box.width, `box right edge at ${width} px`).toBeLessThanOrEqual(zoom.x);
+
+      const letters = await credits.evaluate((el) => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let read = 0;
+        let covered = "";
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? "";
+          for (let i = 0; i < text.length; i++) {
+            if (!text[i].trim()) continue;
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const r = range.getBoundingClientRect();
+            if (!r.width) continue;
+            read++;
+            if (!el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) covered += text[i];
+          }
+        }
+        return { read, covered };
+      });
+      expect(letters.read, `letters read at ${width} px`).toBeGreaterThan(20);
+      expect.soft(letters.covered, `hidden letters at ${width} px`).toBe("");
+    }
+  });
+}
+
 test("buses are drawn at the opening zoom, and the bus switch hides them", async ({ page }) => {
   await page.goto("/");
   await waitForMap(page);
