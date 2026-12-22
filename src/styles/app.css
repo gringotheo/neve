@@ -786,9 +786,29 @@ a.stop-row:active::before,
 }
 
 .sheet-grab {
+  position: relative;
   touch-action: none;
   padding: 2px 16px 0;
   cursor: grab;
+}
+
+/* A taller tap and drag area (44 px with the bar) without moving anything: an unseen strip above
+   the sheet's edge. Inset at the sides (58 px = 12 px edge + 46 px button) so the map buttons
+   there keep their taps. */
+.sheet-grab::before {
+  content: "";
+  position: absolute;
+  left: 58px;
+  right: 58px;
+  bottom: 100%;
+  height: 18px;
+  touch-action: none;
+}
+
+/* Open map credits reach down to the sheet: the strip is off so their links take the whole tap.
+   The class, not `open`: MapLibre leaves that attribute on credits it has folded. */
+.phone-stage:has(.maplibregl-compact-show) .sheet-grab::before {
+  display: none;
 }
 
 /* The text cursor hides while the sheet slides (iOS drew it behind the moving field). */

@@ -204,6 +204,84 @@ test("one flick up from the smallest sheet opens it fully", async ({ page }) => 
   await expect(sheet).toHaveAttribute("data-snap", "2");
 });
 
+test("just above the sheet's edge, the centre taps and drags like the handle, the sides don't", async ({ page }) => {
+  await page.goto("/");
+  await waitForMap(page);
+  const sheet = page.locator(".sheet");
+  await expect(sheet).toHaveAttribute("data-snap", "1");
+  // Settled: still across two reads 150 ms apart.
+  const settledTop = async () => {
+    let last = -1;
+    await expect
+      .poll(
+        async () => {
+          const y = (await sheet.boundingBox())!.y;
+          const still = Math.abs(y - last) < 0.5;
+          last = y;
+          return still;
+        },
+        { intervals: [150] }
+      )
+      .toBe(true);
+    return last;
+  };
+  let top = await settledTop();
+  const hit = (x: number) =>
+    page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.getAttribute("class"), [x, top - 9] as const);
+  expect(await hit(45)).toContain("maplibregl-canvas"); // outside the strip: still the map
+  expect(await hit(195)).toBe("sheet-grab");
+  // The side buttons stay clear of the strip.
+  const credits = (await page.locator(".maplibregl-ctrl-attrib").boundingBox())!;
+  expect(credits.x + credits.width).toBeLessThanOrEqual(58);
+  expect((await page.locator(".map-zoom").boundingBox())!.x).toBeGreaterThanOrEqual(390 - 58);
+
+  await page.touchscreen.tap(195, top - 9);
+  await expect(sheet).toHaveAttribute("data-snap", "2");
+  await page.locator(".sheet-handle").click();
+  await expect(sheet).toHaveAttribute("data-snap", "0");
+
+  top = await settledTop();
+  await page.mouse.move(195, top - 9);
+  await page.mouse.down();
+  for (let i = 1; i <= 15; i++) {
+    await page.mouse.move(195, top - 9 - i * 24);
+    await page.waitForTimeout(16); // like a real hand: one move per frame
+  }
+  await page.mouse.up();
+  await expect(sheet).toHaveAttribute("data-snap", "2");
+});
+
+for (const [width, height] of [[390, 844], [360, 640]]) {
+  test(`open map credits switch off the strip above the sheet (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await waitForMap(page);
+    const button = page.locator(".maplibregl-ctrl-attrib-button");
+    const link = page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" });
+    const hit = (x: number, y: number) =>
+      page.evaluate(([px, py]) => {
+        const el = document.elementFromPoint(px, py);
+        return el?.closest("a")?.textContent ?? el?.getAttribute("class");
+      }, [x, y] as const);
+    const aboveSheet = async () => hit(195, (await page.locator(".sheet").boundingBox())!.y - 9);
+    await expect.poll(aboveSheet).toBe("sheet-grab");
+
+    await button.click();
+    await expect(link).toBeVisible();
+    // The bottom 3 px of the link: the part the strip would cover.
+    await expect
+      .poll(async () => {
+        const box = (await link.boundingBox())!;
+        return hit(box.x + box.width / 2, box.y + box.height - 1.5);
+      })
+      .toBe("OpenStreetMap");
+
+    await button.click();
+    await expect(link).toBeHidden();
+    await expect.poll(aboveSheet).toBe("sheet-grab");
+  });
+}
+
 test("buses are drawn at the opening zoom, and the bus switch hides them", async ({ page }) => {
   await page.goto("/");
   await waitForMap(page);
