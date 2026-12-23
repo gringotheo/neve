@@ -91,7 +91,9 @@ a {
        (seen on Mes titres, home tiles and stop rows had it as well). */
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Zero: even a tiny duration starts a transition, and code that measures right after a style
+       change reads the old value. */
+    transition-duration: 0s !important; /* kit-allow: no transition at all */
     scroll-behavior: auto !important;
   }
 }

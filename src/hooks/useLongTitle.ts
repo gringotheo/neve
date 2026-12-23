@@ -4,8 +4,8 @@ import { useLayoutEffect, type RefObject } from "react";
  * Sets `data-long` on a title when one of its words is wider than its room at the normal size,
  * so the style can set it smaller. `text` is what the title shows: it measures again when that
  * changes, when the room changes and once the fonts are in.
- * The title's style must have `transition-property: none`, or with reduced motion the measure
- * reads the old size.
+ * The title's size must never be in transition (`transition-property: none` in its style): the
+ * measure would read the old one.
  */
 export function useLongTitle(ref: RefObject<HTMLElement | null>, text: string | undefined) {
   useLayoutEffect(() => {

@@ -874,8 +874,8 @@ a.stop-row:active::before,
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
-  /* `useLongTitle` changes the size and measures at once: with reduced motion every element gets a
-     tiny transition, and the measure would still read the old size. */
+  /* `useLongTitle` changes the size and measures at once: while a size is in transition, the
+     measure reads the old one. */
   transition-property: none;
 }
 

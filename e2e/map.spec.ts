@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mockLine, mockStop } from "./mocks";
+import { mockEvents, mockLine, mockStop } from "./mocks";
 import { CABLE_CALENDAR, CLUSTERS, PARKINGS } from "../src/test/fixtures";
 
 // Real-map checks (live M API + OpenFreeMap). They guard against the
@@ -860,6 +860,56 @@ test("a line's directions have the same names on its stops and its fiche; a bran
   await page.goto("/horaires/SEM%3A15");
   await expect(page.locator(".rail-stop").first()).toBeVisible({ timeout: 20_000 });
   expect((await names()).join(" ")).toMatch(/Les Arnauds \/ Chenevières|Chenevières \/ Les Arnauds/);
+});
+
+// With reduced motion, a sheet that changes size must have its new size at once: your stop is
+// brought into view by code that measures right after the change.
+async function openLineAOnItsLastStop(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(nextWeekdayMorning());
+  // The pinned header also holds the line's alerts: a real one leaves no room for a row in the
+  // small sheet.
+  await mockEvents(page);
+  await page.goto("/?ligne=SEM%3AA");
+  const last = page.locator(".rail-stop").last();
+  await expect(last).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", "medium");
+  await last.locator("button.rail-link").click();
+  await expect(last).toHaveAttribute("data-here", "true");
+}
+
+// How many pixels of your stop's row are out of sight: under the pinned header, or past the
+// bottom of the sheet or of the screen. Read once, two animation frame callbacks after the call:
+// call it when the content's box has its final height.
+const hiddenPartOfYourStop = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const row = rect(".rail-stop[data-here]");
+    const top = rect(".line-top").bottom;
+    const bottom = Math.min(rect(".sheet-body").bottom, window.innerHeight);
+    return Math.max(0, top - row.top, row.bottom - bottom);
+  });
+
+test("with reduced motion, closing the fiche horaire keeps your stop in sight", async ({ page }) => {
+  await openLineAOnItsLastStop(page);
+  await page.getByRole("button", { name: "Fiche horaire" }).click();
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", "large");
+  await expect(page.locator(".timetable tr").first()).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Arrêts", exact: true }).click();
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", "medium");
+  await expect(page.locator(".sheet-body")).toHaveCSS("max-height", "284px");
+  await expect(page.locator(".rail-stop[data-here]")).toBeAttached();
+  expect(await hiddenPartOfYourStop(page)).toBeLessThanOrEqual(1);
+});
+
+test("with reduced motion, pulling the sheet down to small keeps your stop in sight", async ({ page }) => {
+  await openLineAOnItsLastStop(page);
+  await page.locator(".sheet-handle").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", "small");
+  await expect(page.locator(".sheet-body")).toHaveCSS("max-height", "134px");
+  expect(await hiddenPartOfYourStop(page)).toBeLessThanOrEqual(1);
 });
 
 // ★ lines show on home as logos under the favourite stops; a tap opens
