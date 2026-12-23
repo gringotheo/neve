@@ -19,6 +19,7 @@ const SAMPLE_LINES: Record<MapGroup, string[]> = {
   chrono: ["SEM:C1", "SE2:C11"],
   bus: ["SEM:16", "SEM:41"],
   coach: ["C38:T40"],
+  cable: ["BUL:BUL"],
 };
 
 /** Map button + sheet "Sur la carte": one switch per line group, then one per service layer. */
@@ -48,6 +49,7 @@ export function LayersSheet() {
       chrono: chronos.length > 1 ? t("layers.range", { first: chronos[0], last: chronos[chronos.length - 1] }) : chronos[0],
       bus: t("layers.busNote"),
       coach: t("layers.coachNote"),
+      cable: t("layers.cableNote"),
     } satisfies Record<MapGroup, string | undefined>;
   }, [routes.data, t]);
 

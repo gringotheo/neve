@@ -20,3 +20,14 @@ describe("map preferences", () => {
     expect(useMapPrefs.getState().pois).toEqual({ ...POI_DEFAULTS, parking: true });
   });
 });
+
+describe("map preferences saved before the cable car had a switch", () => {
+  it("keep their choices and show the cable car", async () => {
+    localStorage.setItem(
+      "m_alt_map",
+      JSON.stringify({ state: { visible: { tram: false, chrono: true, bus: false, coach: true } }, version: 0 })
+    );
+    await useMapPrefs.persist.rehydrate();
+    expect(useMapPrefs.getState().visible).toEqual({ tram: false, chrono: true, bus: false, coach: true, cable: true });
+  });
+});

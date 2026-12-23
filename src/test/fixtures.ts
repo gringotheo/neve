@@ -1143,3 +1143,33 @@ export const ROUTE_CALENDAR_A: RouteCalendar = {
     "2026-12-26T23:00:00.000Z"
   ]
 };
+
+// The Bastille cable car, as M answers: its route, its two stations (in the stop list, no town),
+// a timetable that names no stop, and no departures.
+export const CABLE_ROUTE: Route = {
+  id: "BUL:BUL",
+  gtfsId: "BUL:BUL_1",
+  shortName: "BUL",
+  longName: "Téléphérique Grenoble-Bastille / Quai Stéphane Jay",
+  color: "FF00FF",
+  textColor: "FFFFFF",
+  mode: "CABLE_CAR",
+  type: "BUL",
+};
+
+export const CABLE_STATIONS: Cluster[] = [
+  { id: "BUL:BASTILLE", code: "BUL:BASTILLE", city: "", name: "Téléphérique Grenoble-Bastille", lat: 45.198644, lon: 5.724519, visible: true },
+  { id: "BUL:QUAIJAY", code: "BUL:QUAIJAY", city: "", name: "Quai Stéphane Jay", lat: 45.192984, lon: 5.726084, visible: true },
+];
+
+export const CABLE_TIMETABLE = {
+  "0": { arrets: [], trips: [], prevTime: null, nextTime: null },
+  "1": { arrets: [], trips: [], prevTime: null, nextTime: null },
+};
+
+/** A few real days: Monday 14 December 2026 is not listed, the cable car is closed then. */
+export const CABLE_CALENDAR: RouteCalendar = {
+  startDate: "2025-11-30T23:00:00.000Z",
+  endDate: "2027-01-02T23:00:00.000Z",
+  calendar: ["2026-12-12T23:00:00.000Z", "2026-12-14T23:00:00.000Z"],
+};

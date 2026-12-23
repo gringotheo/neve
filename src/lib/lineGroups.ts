@@ -3,11 +3,12 @@ import type { LineShape } from "./lineBadge";
 
 /**
  * Line groups drive what the map shows: trams + Chrono always, other M réso buses from zoom 11,
- * coaches off by default (switchable in the "Sur la carte" sheet).
+ * coaches off by default (switchable in the "Sur la carte" sheet). The cable car has its own switch;
+ * M sends no shape for it, so it is drawn straight between its two stations (`networkGeo`).
  * School lines are not drawn: the API has a shape for only 70 of 397, 69 of
  * them around Voiron. They still appear in a stop's line list.
  */
-export type LineGroup = "tram" | "chrono" | "bus" | "coach" | "school" | "other";
+export type LineGroup = "tram" | "chrono" | "bus" | "coach" | "cable" | "school" | "other";
 
 /** The groups the map can draw. */
 export type MapGroup = Exclude<LineGroup, "other" | "school">;
@@ -22,6 +23,7 @@ export const MAP_GROUPS: {
   { group: "chrono", labelKey: "layers.chrono", defaultOn: true, minZoom: 0 },
   { group: "bus", labelKey: "layers.bus", defaultOn: true, minZoom: 11 },
   { group: "coach", labelKey: "layers.coach", defaultOn: false, minZoom: 0 },
+  { group: "cable", labelKey: "layers.cable", defaultOn: true, minZoom: 0 },
 ];
 
 export function groupOf(route: Pick<Route, "type">): LineGroup {
@@ -41,15 +43,17 @@ export function groupOf(route: Pick<Route, "type">): LineGroup {
     case "TRA":
     case "MCO":
       return "coach";
+    case "BUL":
+      return "cable";
     case "SCOL":
       return "school";
     default:
-      return "other"; // SNCF, cable car, funicular: no drawable shape in the API
+      return "other"; // SNCF, funicular: no drawable shape in the API
   }
 }
 
-/** Sort order for lists of lines: trams, Chrono, buses, coaches, school, other. */
-const GROUP_ORDER: LineGroup[] = ["tram", "chrono", "bus", "coach", "school", "other"];
+/** Sort order for lists of lines: trams, Chrono, buses, coaches, school, cable car, other. */
+const GROUP_ORDER: LineGroup[] = ["tram", "chrono", "bus", "coach", "school", "cable", "other"];
 
 // One collator for every comparison: `localeCompare` with options builds a new one each call
 // (26 ms of the Horaires list opening on a phone-speed CPU). Same order.

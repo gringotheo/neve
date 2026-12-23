@@ -251,6 +251,15 @@ export const TrainIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** The Bastille cable car: its cable, a hanger and one round cabin. */
+export const CableCarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3 6l18-3M12 4.5v4" />
+    <circle cx="12" cy="15" r="6.5" />
+    <path d="M5.5 14h13" />
+  </Svg>
+);
+
 /** ⇅ between From and To (Itinéraire). */
 export const SwapIcon = (p: IconProps) => (
   <Svg {...p}>

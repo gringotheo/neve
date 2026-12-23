@@ -3215,6 +3215,25 @@ button.soft-pill {
   font-size: 13px;
 }
 
+/* The cable car's answer shares one cell with the longest one, unseen, which sets the height. */
+.line-ended > .cable-answer {
+  display: grid;
+}
+
+.cable-answer > * {
+  grid-area: 1 / 1;
+  align-self: center;
+}
+
+.cable-answer > .cable-answer-size {
+  visibility: hidden;
+}
+
+.cable-answer > .skeleton {
+  align-self: stretch;
+  height: auto;
+}
+
 /* ---------- Itinéraire ---------- */
 .route-panel {
   display: flex;

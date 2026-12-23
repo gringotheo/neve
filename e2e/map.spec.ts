@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockLine, mockStop } from "./mocks";
+import { CABLE_CALENDAR } from "../src/test/fixtures";
 
 // Real-map checks (live M API + OpenFreeMap). They guard against the
 // bugs that unit tests can't see: a 0 px map, a worker that fails to load,
@@ -11,7 +12,9 @@ type MapHandle = {
   queryRenderedFeatures(opts: { layers: string[] }): unknown[];
   getLayoutProperty(layer: string, name: string): unknown;
   project(lngLat: [number, number]): { x: number; y: number };
-  jumpTo(opts: { zoom: number }): void;
+  jumpTo(opts: { zoom: number; center?: [number, number] }): void;
+  getCenter(): { lng: number; lat: number };
+  getZoom(): number;
   loaded(): boolean;
   isMoving(): boolean;
 };
@@ -364,8 +367,9 @@ test("the lines sheet switches a group off on the real map, and closes", async (
   const sheet = page.getByRole("dialog", { name: "Sur la carte" });
   await expect(sheet).toBeVisible();
   // Mini badges come from the live routes data (decorative: hidden from screen readers,
-  // the subtitle already lists the lines). 2 trams + 2 Chrono + 2 buses + 1 coach.
-  await expect(sheet.locator(".badge-stack .line-badge")).toHaveCount(7);
+  // the subtitle already lists the lines). 2 trams + 2 Chrono + 2 buses + 1 coach
+  // + the cable car.
+  await expect(sheet.locator(".badge-stack .line-badge")).toHaveCount(8);
   await expect(page.getByRole("switch", { name: "Trams" })).toHaveAccessibleDescription("A, B, C, D, E");
 
   const tramVisibility = () =>
@@ -944,4 +948,96 @@ test("favourites: after Me localiser, the walk and when to leave", async ({ page
   await expect(card).not.toContainText("À l'approche");
   await expect(card.locator(".tile-leave").first()).toBeVisible();
   await expect(card.getByText("Aucun départ à temps à pied")).toHaveCount(0);
+});
+
+test("the cable car is drawn between its two stations, has its switch, and its page lists them", async ({ page }) => {
+  // Whether it runs changes with the day: the calendar is fixed, the rest is M's live data.
+  await page.clock.setFixedTime(new Date("2026-12-13T11:00:00Z"));
+  await page.route(/\/routes\/BUL%3ABUL\/calendar/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(CABLE_CALENDAR) })
+  );
+  const drawn = () =>
+    page.evaluate(() => (window as unknown as { __mAltMap: MapHandle }).__mAltMap.queryRenderedFeatures({ layers: ["lines-cable"] }).length);
+
+  await page.goto("/");
+  await waitForMap(page);
+  await expect.poll(drawn, { timeout: 30_000 }).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Sur la carte" }).click();
+  await page.getByRole("switch", { name: "Téléphérique" }).click();
+  await expect.poll(drawn).toBe(0);
+  await page.getByRole("switch", { name: "Téléphérique" }).click();
+  await expect.poll(drawn).toBeGreaterThan(0);
+  await page.getByRole("switch", { name: "Téléphérique" }).click();
+  await expect.poll(drawn).toBe(0);
+
+  // The line's page shows its line even when the switch is off.
+  await page.goto("/?ligne=BUL%3ABUL");
+  await waitForMap(page);
+  await expect(page.getByRole("heading", { level: 2, name: "Téléphérique BUL" })).toBeVisible();
+  await expect(page.getByText("Fonctionne aujourd'hui, horaires non disponibles").filter({ visible: true })).toBeVisible();
+  const rail = page.getByRole("list", { name: "Arrêts de la ligne" });
+  await expect(rail.getByRole("button")).toHaveText(["Téléphérique Grenoble-Bastille", "Quai Stéphane Jay"]);
+  await expect(page.getByRole("button", { name: "Fiche horaire" })).toHaveCount(0);
+  await expect.poll(drawn, { timeout: 20_000 }).toBeGreaterThan(0);
+  // Both stations are framed above the sheet (a large sheet frames as medium: 310 px).
+  await waitForMap(page);
+  const [ys, height] = await page.evaluate(() => {
+    const m = (window as unknown as { __mAltMap: MapHandle }).__mAltMap;
+    const ends: [number, number][] = [[5.724519, 45.198644], [5.726084, 45.192984]];
+    return [ends.map((c) => m.project(c).y), document.querySelector(".map-gl")!.clientHeight] as const;
+  });
+  for (const y of ys) {
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(height - 310);
+  }
+});
+
+test("a line's framing is not redone when the stop list arrives later", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/points\/json\?types=clusters/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const map = () =>
+    page.evaluate(() => {
+      const m = (window as unknown as { __mAltMap: MapHandle }).__mAltMap;
+      return { ...m.getCenter(), zoom: m.getZoom() };
+    });
+
+  await page.goto("/?ligne=SEM%3AA");
+  await waitForMap(page);
+  // Tram A framed whole: further out than the opening view.
+  await expect.poll(async () => (await map()).zoom, { timeout: 30_000 }).toBeLessThan(12.2);
+  await waitForMap(page);
+  await page.evaluate(() => (window as unknown as { __mAltMap: MapHandle }).__mAltMap.jumpTo({ center: [5.76, 45.17], zoom: 14 }));
+  await waitForMap(page);
+  const moved = await map();
+
+  release();
+  await expect.poll(() => sourceSize(page, "network-stops"), { timeout: 20_000 }).toBeGreaterThan(1000);
+  await waitForMap(page);
+  expect(await map()).toEqual(moved);
+});
+
+test("cable car page: the stations don't move when a short answer lands", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-14T11:00:00Z")); // a day the calendar skips
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/routes\/BUL%3ABUL\/calendar/, async (route) => {
+    await held;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(CABLE_CALENDAR) });
+  });
+  await page.goto("/?ligne=BUL%3ABUL");
+  await waitForMap(page);
+  const stations = page.getByRole("list", { name: "Arrêts de la ligne" }).getByRole("button");
+  await expect(stations).toHaveCount(2);
+  const tops = () => stations.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top));
+  const before = await tops();
+
+  release();
+  await expect(page.getByText("Fermé aujourd'hui").filter({ visible: true })).toBeVisible();
+  expect(await tops()).toEqual(before);
 });

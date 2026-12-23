@@ -60,6 +60,8 @@ export const fr = {
     busNote: "Proximo, Flexo, Nature",
     coach: "Cars Région",
     coachNote: "Express, régulières, Transaltitude",
+    cable: "Téléphérique",
+    cableNote: "Grenoble-Bastille",
     linesGroup: "Lignes",
     servicesGroup: "Services",
     routeGroup: "Route",
@@ -162,7 +164,12 @@ export const fr = {
     retry: "Réessayer",
     noDepartures: "Aucun départ prévu pour le moment.",
     lines: "Lignes à cet arrêt",
-    mode: { tram: "Tram", bus: "Bus", train: "Train" },
+    mode: { tram: "Tram", bus: "Bus", train: "Train", cable: "Téléphérique" },
+  },
+  /** The cable car's stations and line: M sends its days, not its times. */
+  cable: {
+    runs: "Fonctionne aujourd'hui, horaires non disponibles",
+    closed: "Fermé aujourd'hui",
   },
   alerts: {
     title: "Perturbations",
@@ -587,6 +594,7 @@ export const fr = {
     kind: {
       tram: "Tram",
       chrono: "Chrono",
+      cable: "Téléphérique",
       proximo: "Proximo",
       flexo: "Flexo",
       navette: "Navette",

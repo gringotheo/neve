@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareRoutes, groupOf, shapeFor, shapeRulesFromConfig } from "./lineGroups";
+import { compareRoutes, groupOf, MAP_GROUPS, shapeFor, shapeRulesFromConfig } from "./lineGroups";
 import { badgeText } from "./lineBadge";
 import { ROUTES, ROUTE_TYPES } from "../test/fixtures";
 
@@ -57,5 +57,12 @@ describe("compareRoutes", () => {
 describe("badgeText", () => {
   it("shows the last letter for tram relief buses, like the official app", () => {
     expect(badgeText("NAVE", "SEM", "NAVETTE")).toBe("E");
+  });
+});
+
+describe("the cable car", () => {
+  it("is its own map group, on by default and at every zoom", () => {
+    expect(groupOf({ type: "BUL" })).toBe("cable");
+    expect(MAP_GROUPS.find((g) => g.group === "cable")).toMatchObject({ labelKey: "layers.cable", defaultOn: true, minZoom: 0 });
   });
 });

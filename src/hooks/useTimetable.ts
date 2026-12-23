@@ -3,6 +3,8 @@ import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanst
 import { fetchTimetable } from "../api/client";
 import type { TimetableDirection } from "../api/types";
 import { directionName, nowWall, wallAt, wallMs, type Wall } from "../lib/timetable";
+import { cableStations, isCableCar } from "../lib/cableCar";
+import { useStops } from "./useNetwork";
 
 const MIN = 60_000;
 
@@ -94,10 +96,14 @@ export function useLineStopCodes(routeId: string | null): string[] | null {
   }, []);
   const table = useLineTimetable(routeId, nowMs);
   const dirs = routeId ? table.data : undefined;
-  return useMemo(
-    () => (dirs ? [...new Set(dirs.flatMap((d) => d.arrets.map((a) => a.parentStation.code)))] : null),
-    [dirs]
-  );
+  const stops = useStops();
+  return useMemo(() => {
+    const codes = dirs ? [...new Set(dirs.flatMap((d) => d.arrets.map((a) => a.parentStation.code)))] : null;
+    // M's cable car timetable names no stop: its stations come from the stop list.
+    // While it loads, the table still holds the line shown before.
+    if (routeId && isCableCar(routeId) && (table.isPlaceholderData || !codes?.length)) return cableStations(stops.data).map((s) => s.code);
+    return codes;
+  }, [dirs, routeId, stops.data, table.isPlaceholderData]);
 }
 
 /**

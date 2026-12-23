@@ -14,11 +14,20 @@ export function gbDate(iso: string): string | null {
   return Number.isNaN(t) ? null : parisDay.format(t);
 }
 
-/** A check "does M say this line doesn't run that day?" (date "YYYY-MM-DD"). */
-export function noServiceCheck(cal: RouteCalendar | undefined): (date: string) => boolean {
+/** What M says of one day: the line runs, is closed, or M says nothing about it. */
+export type ServiceDay = "runs" | "closed" | "unknown";
+
+/** A reading of M's calendar for any date "YYYY-MM-DD". */
+export function serviceCheck(cal: RouteCalendar | undefined): (date: string) => ServiceDay {
   const from = cal && gbDate(cal.startDate);
   const to = cal && gbDate(cal.endDate);
-  if (!cal || !from || !to || !Array.isArray(cal.calendar) || cal.calendar.length === 0) return () => false;
+  if (!cal || !from || !to || !Array.isArray(cal.calendar) || cal.calendar.length === 0) return () => "unknown";
   const days = new Set(cal.calendar.map(gbDate).filter((d): d is string => d !== null));
-  return (date) => date >= from && date <= to && !days.has(date);
+  return (date) => (date < from || date > to ? "unknown" : days.has(date) ? "runs" : "closed");
+}
+
+/** A check "does M say this line doesn't run that day?" (date "YYYY-MM-DD"). */
+export function noServiceCheck(cal: RouteCalendar | undefined): (date: string) => boolean {
+  const check = serviceCheck(cal);
+  return (date) => check(date) === "closed";
 }

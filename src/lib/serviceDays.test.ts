@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { gbDate, noServiceCheck } from "./serviceDays";
-import { ROUTE_CALENDAR_A } from "../test/fixtures";
+import { gbDate, noServiceCheck, serviceCheck } from "./serviceDays";
+import { CABLE_CALENDAR, ROUTE_CALENDAR_A } from "../test/fixtures";
 
 describe("line calendar (M's routes/SEM:A/calendar)", () => {
   it("M's instants are Grenoble's midnights", () => {
@@ -25,5 +25,22 @@ describe("line calendar (M's routes/SEM:A/calendar)", () => {
   it("no answer or an empty one: never greys anything", () => {
     expect(noServiceCheck(undefined)("2026-12-25")).toBe(false);
     expect(noServiceCheck({ ...ROUTE_CALENDAR_A, calendar: [] })("2026-12-25")).toBe(false);
+  });
+});
+
+describe("does the line run that day? (M's routes/BUL:BUL/calendar)", () => {
+  const check = serviceCheck(CABLE_CALENDAR);
+
+  it("runs on a listed day, closed on a Monday the list skips", () => {
+    expect(check("2026-12-13")).toBe("runs");
+    expect(check("2026-12-14")).toBe("closed");
+    expect(check("2026-12-15")).toBe("runs");
+  });
+
+  it("unknown outside the period, without an answer or with an empty one", () => {
+    expect(check("2025-11-30")).toBe("unknown");
+    expect(check("2027-01-04")).toBe("unknown");
+    expect(serviceCheck(undefined)("2026-12-14")).toBe("unknown");
+    expect(serviceCheck({ ...CABLE_CALENDAR, calendar: [] })("2026-12-14")).toBe("unknown");
   });
 });

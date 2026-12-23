@@ -1,6 +1,7 @@
 import type { Cluster, Route } from "../api/types";
 import { decodePolyline } from "./polyline";
 import { groupOf, type LineGroup } from "./lineGroups";
+import { cableStations } from "./cableCar";
 
 /** One feature of `GET /api/lines/poly?types=ligne`. */
 export interface PolyFeature {
@@ -46,6 +47,31 @@ export function buildLinesGeoJSON(
     });
   }
   return { type: "FeatureCollection", features: out };
+}
+
+/**
+ * M sends no shape for the cable car: a straight segment between its two stations, which is how
+ * the cable runs. Nothing is added without exactly two stations, or when M sends a shape itself.
+ */
+export function withCableCar(
+  lines: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, LineProps>,
+  routes: Route[],
+  stops: Cluster[] | undefined
+): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, LineProps> {
+  const route = routes.find((r) => groupOf(r) === "cable");
+  const stations = cableStations(stops);
+  if (!route || stations.length !== 2 || lines.features.some((f) => f.properties.id === route.id)) return lines;
+  return {
+    ...lines,
+    features: [
+      ...lines.features,
+      {
+        type: "Feature",
+        geometry: { type: "MultiLineString", coordinates: [stations.map((s) => [s.lon, s.lat])] },
+        properties: { id: route.id, name: route.shortName, color: `#${route.color || "888888"}`, group: "cable" },
+      },
+    ],
+  };
 }
 
 /** Stops (clusters) as map points. Hidden clusters are left out. */

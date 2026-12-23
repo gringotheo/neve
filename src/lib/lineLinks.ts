@@ -37,6 +37,8 @@ export function lineKind(route: Pick<Route, "type"> & Partial<Pick<Route, "mode"
       return "car";
     case "SNC":
       return route.mode === "BUS" ? "car" : "ter"; // SNCF coaches (E01…) are coaches, not trains
+    case "BUL":
+      return "cable";
     case "SCOL":
       return "scolaire";
     default:

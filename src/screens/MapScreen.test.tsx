@@ -1,10 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "../test/axe";
-import { apiFetch, stopTimes, timetable, VOI_VEHICLES } from "../test/fixtures";
+import {
+  apiFetch,
+  CABLE_CALENDAR,
+  CABLE_ROUTE,
+  CABLE_STATIONS,
+  CABLE_TIMETABLE,
+  CLUSTERS,
+  ROUTES,
+  stopTimes,
+  timetable,
+  VOI_VEHICLES,
+} from "../test/fixtures";
 import type { TimetableDirection } from "../api/types";
 import { MapScreen, MapStage } from "./MapScreen";
 import { useMapPrefs, MAP_GROUP_DEFAULTS, POI_DEFAULTS } from "../store/mapPrefs";
@@ -172,9 +183,11 @@ describe("map screen: lines on the map", () => {
     expect(screen.getByRole("switch", { name: "Bus M réso" })).toHaveAccessibleDescription("Proximo, Flexo, Nature");
     expect(document.querySelectorAll(".badge-stack .line-badge").length).toBeGreaterThan(0);
     // School lines are not drawn (the API has shapes for only a few of them).
-    // 4 line groups, then 8 service layers (car parks, bikes… + Citiz and Voi), then the "Route"
+    // 5 line groups, then 8 service layers (car parks, bikes… + Citiz and Voi), then the "Route"
     // group (road traffic, webcams): every service and road layer off by default.
-    expect(screen.getAllByRole("switch")).toHaveLength(14);
+    expect(screen.getAllByRole("switch")).toHaveLength(15);
+    expect(screen.getByRole("switch", { name: "Téléphérique" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Téléphérique" })).toHaveAccessibleDescription("Grenoble-Bastille");
     const services = within(screen.getByRole("list", { name: "Services" }));
     for (const name of ["Parkings", "Recharge électrique", "Consignes Métrovélo", "Agences Métrovélo", "Covoiturage", "Agences de mobilité", "Autopartage Citiz", "Vélos et trottinettes Voi"])
       expect(services.getByRole("switch", { name })).not.toBeChecked();
@@ -1128,3 +1141,152 @@ describe("map screen: extras (Citiz, Voi, webcams, road traffic, air)", () => {
   });
 });
 
+
+describe("map screen: the Bastille cable car", () => {
+  const api = (calendar: unknown = CABLE_CALENDAR) =>
+    apiFetch({
+      "/routers/default/index/routes": [...ROUTES, CABLE_ROUTE],
+      "/points/json": {
+        type: "FeatureCollection",
+        features: [...CLUSTERS, ...CABLE_STATIONS].map(({ lat, lon, ...props }) => ({
+          type: "Feature",
+          properties: { type: "clusters", ...props },
+          geometry: { type: "Point", coordinates: [lon, lat] },
+        })),
+      },
+      "/calendar": calendar,
+      "/ficheHoraires/json": CABLE_TIMETABLE,
+      "/clusters/BUL%3AQUAIJAY/routes": [CABLE_ROUTE],
+      "/clusters/BUL%3AQUAIJAY/stoptimes": [],
+    });
+  /** The text people see: the card also holds an unseen one, for its height. */
+  const SHOWN = { ignore: "[aria-hidden]" };
+  const on = (day: number) => vi.setSystemTime(Date.UTC(2026, 11, day, 11));
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    on(13);
+    vi.stubGlobal("fetch", vi.fn(api()));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives the map its line once the stations are there", async () => {
+    renderMap();
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveAttribute("data-lines", "3"));
+  });
+
+  it.each([
+    [13, "Fonctionne aujourd'hui, horaires non disponibles"],
+    [14, "Fermé aujourd'hui"],
+  ])("station sheet on December %i: %s", async (day, text) => {
+    on(day);
+    renderMap("/?arret=BUL%3AQUAIJAY");
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("Aucun départ prévu pour le moment.")).toBeNull();
+    expect(await screen.findByRole("img", { name: "Téléphérique" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [13, "Fonctionne aujourd'hui, horaires non disponibles"],
+    [14, "Fermé aujourd'hui"],
+  ])("home card on December %i: %s", async (day, text) => {
+    on(day);
+    useFavorites.setState({ stops: ["BUL:QUAIJAY"] });
+    renderMap();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByText("Pas de départ prévu")).toBeNull();
+  });
+
+  /** The cable car's answers, with the calendar's chosen by the test. */
+  const withCalendar = (calendar: () => Promise<Response>) => {
+    const ok = api();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => (String(input).includes("/calendar") ? calendar() : ok(input))));
+  };
+  const heldCalendar = (body: unknown) => {
+    let release = () => {};
+    const answer = new Promise<Response>((resolve) => (release = () => resolve(new Response(JSON.stringify(body)))));
+    withCalendar(() => answer.then((r) => r.clone()));
+    return () => act(async () => release());
+  };
+
+  it("keeps the usual texts when M says nothing about today, after its answer", async () => {
+    let release = heldCalendar({ ...CABLE_CALENDAR, calendar: [] });
+    useFavorites.setState({ stops: ["BUL:QUAIJAY"] });
+    const home = renderMap();
+    await screen.findByRole("link", { name: /Quai Stéphane Jay/ });
+    await waitFor(() => expect(document.querySelector(".skeleton-tile-row")).not.toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText("Pas de départ prévu")).toBeNull();
+    await release();
+    expect(await screen.findByText("Pas de départ prévu")).toBeInTheDocument();
+    home.unmount();
+
+    release = heldCalendar({ ...CABLE_CALENDAR, calendar: [] });
+    renderMap("/?arret=BUL%3AQUAIJAY");
+    await screen.findByRole("heading", { level: 2, name: "Quai Stéphane Jay" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText("Aucun départ prévu pour le moment.")).toBeNull();
+    expect(document.querySelector(".skeleton-departures")).not.toBeNull();
+    await release();
+    expect(await screen.findByText("Aucun départ prévu pour le moment.")).toBeInTheDocument();
+    expect(document.querySelector(".skeleton-departures")).toBeNull();
+  });
+
+  it("line page: a grey bar in the card while the days load", async () => {
+    const release = heldCalendar(CABLE_CALENDAR);
+    renderMap("/?ligne=BUL%3ABUL");
+    expect(await screen.findByRole("button", { name: "Quai Stéphane Jay" })).toBeInTheDocument();
+    expect(document.querySelector(".line-ended .skeleton")).not.toBeNull();
+    expect(screen.queryByText("Pas de passage pour le moment")).toBeNull();
+    await release();
+    expect(await screen.findByText("Fonctionne aujourd'hui, horaires non disponibles", SHOWN)).toBeInTheDocument();
+    expect(document.querySelector(".line-ended .skeleton")).toBeNull();
+  });
+
+  it("line page: days that can't be loaded give the error and Réessayer, stations kept", async () => {
+    let fails = true;
+    withCalendar(async () => new Response(JSON.stringify(CABLE_CALENDAR), { status: fails ? 500 : 200 }));
+    const user = userEvent.setup();
+    renderMap("/?ligne=BUL%3ABUL");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger les horaires de cette ligne");
+    expect(document.querySelector(".line-ended")).toBeNull();
+    expect(screen.getByRole("button", { name: "Quai Stéphane Jay" })).toBeInTheDocument();
+    fails = false;
+    await user.click(screen.getByRole("button", { name: "Réessayer" }));
+    expect(await screen.findByText("Fonctionne aujourd'hui, horaires non disponibles", SHOWN)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the usual line page once M's timetable names stops", async () => {
+    const ok = api();
+    const table = apiFetch();
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => (String(input).includes("/ficheHoraires/") ? table(input) : ok(input))));
+    renderMap("/?ligne=BUL%3ABUL");
+    await waitFor(() => expect(document.querySelector(".direction-switch")).not.toBeNull());
+    expect(screen.getByRole("button", { name: "Fiche horaire" })).toBeInTheDocument();
+    expect(document.querySelector(".line-ended .skeleton")).toBeNull();
+    expect(screen.queryByText("Fonctionne aujourd'hui, horaires non disponibles", SHOWN)).toBeNull();
+  });
+
+  it("line page: whether it runs and the two stations, no direction or fiche horaire", async () => {
+    const user = userEvent.setup();
+    const { container } = renderMap("/?ligne=BUL%3ABUL");
+    // Before any answer: already no timetable controls.
+    expect(screen.queryByRole("button", { name: "Fiche horaire" })).toBeNull();
+    expect(container.querySelector(".direction-switch")).toBeNull();
+    expect(await screen.findByRole("heading", { level: 2, name: "Téléphérique BUL" })).toHaveTextContent("Téléphérique");
+    expect(await screen.findByText("2 arrêts")).toBeInTheDocument();
+    expect(await screen.findByText("Fonctionne aujourd'hui, horaires non disponibles", SHOWN)).toBeInTheDocument();
+    const rail = screen.getByRole("list", { name: "Arrêts de la ligne" });
+    expect(within(rail).getAllByRole("button").map((b) => b.textContent)).toEqual(["Téléphérique Grenoble-Bastille", "Quai Stéphane Jay"]);
+    expect(screen.queryByRole("button", { name: "Fiche horaire" })).toBeNull();
+    expect(container.querySelector(".direction-switch")).toBeNull();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(within(rail).getByRole("button", { name: "Quai Stéphane Jay" }));
+    expect(within(rail).getByRole("button", { name: "Quai Stéphane Jay" })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByTestId("search")).toHaveTextContent("arret=BUL%3AQUAIJAY");
+  });
+});

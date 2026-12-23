@@ -1,6 +1,6 @@
 // Types mirror the real responses from data.mobilites-m.fr/api (verified against live data).
 
-export type TransitMode = "TRAM" | "BUS" | "FUNICULAR" | "RAIL" | "WALK";
+export type TransitMode = "TRAM" | "BUS" | "FUNICULAR" | "CABLE_CAR" | "RAIL" | "WALK";
 
 /** GET /routers/default/index/routes */
 export interface Route {

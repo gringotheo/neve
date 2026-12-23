@@ -99,11 +99,12 @@ const WIDTH: Record<MapGroup, ExpressionSpecification> = {
   // Thinner than trams and Chrono at the opening zoom (12.5), so they stay on top visually.
   bus: ["interpolate", ["linear"], ["zoom"], 11, 0.8, 13, 1.6, 16, 3.5],
   chrono: ["interpolate", ["linear"], ["zoom"], 10, 1.8, 13, 3, 16, 5],
+  cable: ["interpolate", ["linear"], ["zoom"], 10, 1.8, 13, 3, 16, 5],
   tram: ["interpolate", ["linear"], ["zoom"], 10, 2.5, 13, 4, 16, 7],
 };
 
 // Drawing order, bottom to top.
-const LINE_ORDER: MapGroup[] = ["coach", "bus", "chrono", "tram"];
+const LINE_ORDER: MapGroup[] = ["coach", "bus", "chrono", "cable", "tram"];
 const lineLayerId = (g: MapGroup) => `lines-${g}`;
 
 function overlayLayers(p: MapPalette, visible: Record<MapGroup, boolean>): LayerSpecification[] {
@@ -665,17 +666,19 @@ export default function TransitMap(props: TransitMapProps) {
 
   // Fit the selected line in the part of the map the sheet leaves visible, with the user's dot
   // too when they are within 1 km of the line; far away, only the line.
+  // On the line's own shape, not the whole set: the cable car joins the lines when the stops
+  // arrive, which must not frame the open line a second time.
+  const selectedShape = lines?.features.find((x) => x.properties.id === selectedLine);
   useEffect(() => {
     const map = mapRef.current;
-    if (!ready || !map || !selectedLine) return;
-    const f = latest.current.lines?.features.find((x) => x.properties.id === selectedLine);
-    if (!f) return;
+    const f = selectedShape;
+    if (!ready || !map || !f) return;
     const b = new LngLatBounds();
     for (const part of f.geometry.coordinates) for (const c of part) b.extend(c as [number, number]);
     const me = latest.current.position;
     if (me && isNearLine(f.geometry.coordinates, me, LINE_WITH_ME_M)) b.extend([me.lon, me.lat]);
     if (!b.isEmpty()) map.fitBounds(b, { padding: 40, maxZoom: 15, duration: DUR.sheet });
-  }, [ready, selectedLine, lines]);
+  }, [ready, selectedShape]);
 
   useEffect(() => {
     const map = mapRef.current;

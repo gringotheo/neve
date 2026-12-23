@@ -14,6 +14,8 @@ import { useFavorites } from "../store/favorites";
 import { usePosition } from "../store/position";
 import { useHeldError } from "../hooks/useHeldError";
 import { useFirstShow } from "../hooks/useFirstShow";
+import { useServiceToday } from "../hooks/useRouteCalendar";
+import { CABLE_CAR_ROUTE, isCableCar } from "../lib/cableCar";
 import { useLocate } from "../hooks/useLocate";
 import { useTrip } from "../store/trip";
 import { useSheetFrame } from "../store/sheetFrame";
@@ -775,12 +777,16 @@ function StopTile({
   const { rows, now, isError } = useDepartures(code, walk === null ? 1 : 4);
   // Held: a poll with no data resets the query's error, and the card would swap text and skeleton.
   const failure = useHeldError(isError, !!rows, code);
+  // M sends no times for the cable car, only the days it runs.
+  const { today } = useServiceToday(isCableCar(code) ? CABLE_CAR_ROUTE : null);
   const stop = stops.data?.find((s) => s.code === code);
   const caught = walk !== null && rows ? reachable(rows, now, walk) : null;
   const next = (
     caught ? caught.map((c) => ({ ...c.row, times: [c.time], leave: c.leave })) : rows?.slice(0, 2).map((r) => ({ ...r, leave: null }))
   )?.slice(0, 2);
   const remove = useFavorites((s) => s.toggleStop);
+  // No departures: the text waits for M's days, on the loading rows.
+  const waiting = today === "loading" && rows?.length === 0;
   // M no longer lists this code (it renamed or removed the stop): say so, with a way to remove
   // it, instead of "…" + "Pas de départ prévu" forever.
   if (stops.data && !stop)
@@ -808,12 +814,14 @@ function StopTile({
         </span>
         {aside}
       </span>
-      {next && next.length === 0 && (
-        <span className="tile-empty">{t(caught && rows && rows.length > 0 ? "home.noneInTime" : "home.noDepartures")}</span>
+      {next && next.length === 0 && !waiting && (
+        <span className="tile-empty">
+          {t(caught && rows && rows.length > 0 ? "home.noneInTime" : today === "runs" || today === "closed" ? `cable.${today}` : "home.noDepartures")}
+        </span>
       )}
       {failure.show && <span className="tile-empty">{t("stop.error")}</span>}
       {/* Times not in yet: two grey rows where they will be. */}
-      {!next && !failure.show &&
+      {(!next || waiting) && !failure.show &&
         [0, 1].map((i) => (
           <span key={i} className="skeleton-tile-row" aria-hidden="true">
             <span className="skeleton skeleton-lead" />

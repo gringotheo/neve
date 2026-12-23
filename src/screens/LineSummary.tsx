@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { SkeletonRows } from "../components/Skeleton";
-import { useRoutes, useShapeRules } from "../hooks/useNetwork";
+import { useRoutes, useShapeRules, useStops } from "../hooks/useNetwork";
+import { useServiceToday } from "../hooks/useRouteCalendar";
 import { useDepartures, useNowSeconds } from "../hooks/useDepartures";
 import { useDirectionNames, useLineTimetable, useNextTrip } from "../hooks/useTimetable";
 import { useFlip } from "../hooks/useFlip";
@@ -15,6 +16,7 @@ import { DirectionSwitch } from "../components/DirectionSwitch";
 import { Wait } from "../components/Departures";
 import { badgeText } from "../lib/lineBadge";
 import { revealInSheet } from "../lib/sheetReveal";
+import { cableStations, isCableCar } from "../lib/cableCar";
 import { lineKind, lineName } from "../lib/lineLinks";
 import { shapeFor } from "../lib/lineGroups";
 import { clockOf, daysBetween, nextTimesPerStop, timeAt, wallAt } from "../lib/timetable";
@@ -62,7 +64,12 @@ export function LineSummary({ routeId, stopCode, towards, dir, onDir, onFiche, o
   const table = useLineTimetable(routeId, nowMs);
   const dirs = table.data ?? [];
   const current = Math.min(dir ?? directionIndex(dirs, stopCode, towards), Math.max(0, dirs.length - 1));
-  const d = dirs[current];
+  // M's cable car timetable names no stop: that page shows its two stations instead, from the
+  // first render (no empty direction row or button while the timetable loads).
+  const cable = isCableCar(routeId) && !dirs.some((x) => x.arrets.length > 0);
+  const allStops = useStops().data;
+  const stations = cable ? cableStations(allStops) : [];
+  const d = cable ? undefined : dirs[current];
   const names = useDirectionNames(routeId, nowMs, dirs);
   const alerts = useDisruptionsFor([routeId]);
   const { ref: rail, flip } = useFlip<HTMLOListElement>();
@@ -94,7 +101,7 @@ export function LineSummary({ routeId, stopCode, towards, dir, onDir, onFiche, o
   const night = wall.minutes >= 20 * 60 || wall.minutes < 4 * 60;
 
   // Real time at the selected stop: its rows on this line going somewhere further down the rail.
-  const live = useDepartures(stopCode, 2);
+  const live = useDepartures(cable ? null : stopCode, 2);
   const liveTimes = useMemo((): DepartureTime[] | null => {
     if (!d || !stopCode || !live.rows) return null;
     const from = d.arrets.findIndex((a) => a.parentStation.code === stopCode);
@@ -123,25 +130,31 @@ export function LineSummary({ routeId, stopCode, towards, dir, onDir, onFiche, o
       {/* The header and the line's disruptions stay pinned while the rail scrolls to your stop
           (a scroll must never hide an alert). */}
       <div className="line-top" data-sheet-sticky="">
-        <LineHead routeId={routeId} stops={d?.arrets.length} headingRef={heading} onBack={onBack}>
-          <button type="button" className="soft-pill" onClick={() => onFiche(pendingDir.current ?? current)}>
-            {t("line.timetable")}
-          </button>
+        <LineHead routeId={routeId} stops={cable ? stations.length || undefined : d?.arrets.length} headingRef={heading} onBack={onBack}>
+          {!cable && (
+            <button type="button" className="soft-pill" onClick={() => onFiche(pendingDir.current ?? current)}>
+              {t("line.timetable")}
+            </button>
+          )}
         </LineHead>
         {route && <AlertList alerts={alerts} routes={[route]} />}
       </div>
 
-      <DirectionSwitch
-        names={names}
-        value={current}
-        onChange={(i) => {
-          pendingDir.current = i;
-          flip(() => onDir(i));
-        }}
-      />
+      {cable ? (
+        <CableStations routeId={routeId} colour={route?.color} stopCode={stopCode} onStop={(code) => onStop(code, 0)} />
+      ) : (
+        <DirectionSwitch
+          names={names}
+          value={current}
+          onChange={(i) => {
+            pendingDir.current = i;
+            flip(() => onDir(i));
+          }}
+        />
+      )}
 
-      {table.isLoading && <SkeletonRows kind="rail" count={8} label={t("line.loading")} />}
-      {table.isError && !table.data && (
+      {!cable && table.isLoading && <SkeletonRows kind="rail" count={8} label={t("line.loading")} />}
+      {!cable && table.isError && !table.data && (
         <div className="stop-error">
           <p className="error-text" role="alert">{t("line.error")}</p>
           <button type="button" className="text-button" onClick={() => void table.refetch()}>
@@ -220,6 +233,83 @@ export function LineSummary({ routeId, stopCode, towards, dir, onDir, onFiche, o
         </ol>
       )}
     </div>
+  );
+}
+
+/** The cable car's page: whether it runs today, then its stations on the line's rail, no times. */
+function CableStations({
+  routeId,
+  colour,
+  stopCode,
+  onStop,
+}: {
+  routeId: string;
+  colour?: string;
+  stopCode: string | null;
+  onStop: (stopCode: string) => void;
+}) {
+  const { t } = useTranslation();
+  const stops = useStops();
+  const { today, retry } = useServiceToday(routeId);
+  const stations = cableStations(stops.data);
+  const stopsFailed = stops.isError && !stops.data;
+  const daysFailed = today === "failed";
+  return (
+    <>
+      {/* Stays mounted for screen readers; out of the page's flow when there is no card. */}
+      <div role="status" className={daysFailed ? "sr-only" : undefined}>
+        {!daysFailed && (
+          <div className="line-ended">
+            <ClockIcon size={20} />
+            <span className="cable-answer">
+              {/* The longest answer, unseen, holds the card's height: nothing moves when one lands. */}
+              <strong className="cable-answer-size" aria-hidden="true">
+                {t("cable.runs")}
+              </strong>
+              {today === "loading" ? (
+                <>
+                  <strong className="skeleton" aria-hidden="true" />
+                  <span className="sr-only">{t("line.loading")}</span>
+                </>
+              ) : (
+                <strong>{t(today === "unknown" ? "line.endedNow" : `cable.${today}`)}</strong>
+              )}
+            </span>
+          </div>
+        )}
+      </div>
+      {stops.isLoading && <SkeletonRows kind="rail" count={2} label={t("line.loading")} />}
+      {(stopsFailed || daysFailed) && (
+        <div className="stop-error">
+          <p className="error-text" role="alert">{t("line.error")}</p>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              if (stopsFailed) void stops.refetch();
+              if (daysFailed) retry();
+            }}
+          >
+            {t("stop.retry")}
+          </button>
+        </div>
+      )}
+      {stations.length > 0 && (
+        <ol className="rail" aria-label={t("line.stopsList")} style={{ ["--line-colour" as string]: `#${colour || "888888"}` }}>
+          {stations.map((s) => {
+            const here = s.code === stopCode;
+            return (
+              <li key={s.code} className="rail-stop" data-here={here || undefined}>
+                <button type="button" className="rail-link" aria-current={here ? "location" : undefined} onClick={() => onStop(s.code)}>
+                  <span className="rail-dot" aria-hidden="true" />
+                  <span className="rail-name">{s.name}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </>
   );
 }
 

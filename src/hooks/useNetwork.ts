@@ -4,7 +4,7 @@ import type { Route } from "../api/types";
 import { fetchAllClusters, fetchClusterRoutes, fetchLineShapes, fetchRouteClusters, fetchRoutes, fetchRouteTypes, isNetworkTrouble } from "../api/client";
 import { useReloadWhenBack } from "./useRetryWhenBack";
 import { mainLines, rankStopsByLines } from "../lib/bigStops";
-import { buildLinesGeoJSON, buildStopsGeoJSON } from "../lib/networkGeo";
+import { buildLinesGeoJSON, buildStopsGeoJSON, withCableCar } from "../lib/networkGeo";
 import { shapeRulesFromConfig } from "../lib/lineGroups";
 
 // Network data changes rarely: keep it a day, so the map opens instantly after
@@ -36,9 +36,15 @@ export function useNetworkLines() {
     staleTime: DAY,
     gcTime: DAY,
   });
-  const data = useMemo(
+  const lines = useMemo(
     () => (routes.data && shapes.data ? buildLinesGeoJSON(shapes.data, routes.data) : undefined),
     [routes.data, shapes.data]
+  );
+  // The lines never wait for the stops (1 MB): the cable car joins when its stations are there.
+  const stops = useStops();
+  const data = useMemo(
+    () => (lines && routes.data ? withCableCar(lines, routes.data, stops.data) : undefined),
+    [lines, routes.data, stops.data]
   );
   const failed = (routes.isError && isNetworkTrouble(routes.error)) || (shapes.isError && isNetworkTrouble(shapes.error));
   useReloadWhenBack(NETWORK_LINE_KEYS, failed);

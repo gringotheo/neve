@@ -63,6 +63,8 @@ export const en: Shape<typeof fr> = {
     busNote: "Proximo, Flexo, Nature",
     coach: "Cars Région",
     coachNote: "Express, regular, Transaltitude",
+    cable: "Cable car",
+    cableNote: "Grenoble-Bastille",
     linesGroup: "Lines",
     servicesGroup: "Services",
     routeGroup: "Road",
@@ -165,7 +167,12 @@ export const en: Shape<typeof fr> = {
     retry: "Try again",
     noDepartures: "No departures planned right now.",
     lines: "Lines at this stop",
-    mode: { tram: "Tram", bus: "Bus", train: "Train" },
+    mode: { tram: "Tram", bus: "Bus", train: "Train", cable: "Cable car" },
+  },
+  /** The cable car's stations and line: M sends its days, not its times. */
+  cable: {
+    runs: "Running today, times not available",
+    closed: "Closed today",
   },
   alerts: {
     title: "Disruptions",
@@ -590,6 +597,7 @@ export const en: Shape<typeof fr> = {
     kind: {
       tram: "Tram",
       chrono: "Chrono",
+      cable: "Cable car",
       proximo: "Proximo",
       flexo: "Flexo",
       navette: "Shuttle",

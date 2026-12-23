@@ -6,7 +6,7 @@ import { useDepartures } from "../hooks/useDepartures";
 import { useHeldError } from "../hooks/useHeldError";
 import { useFavorites } from "../store/favorites";
 import { StarButton } from "../components/StarButton";
-import { BackIcon, BusIcon, CloseIcon, NavigateIcon, OfflineIcon, TrainIcon, TramIcon } from "../components/Icons";
+import { BackIcon, BusIcon, CableCarIcon, CloseIcon, NavigateIcon, OfflineIcon, TrainIcon, TramIcon } from "../components/Icons";
 import { useNavigate } from "react-router-dom";
 import { useTrip } from "../store/trip";
 import { StopDepartures } from "../components/Departures";
@@ -17,6 +17,8 @@ import { useDisruptions } from "../hooks/useDisruptions";
 import { groupByLine } from "../lib/departures";
 import { badgeText } from "../lib/lineBadge";
 import { compareRoutes, shapeFor } from "../lib/lineGroups";
+import { CABLE_CAR_ROUTE, isCableCar } from "../lib/cableCar";
+import { useServiceToday } from "../hooks/useRouteCalendar";
 import type { Route } from "../api/types";
 
 interface Props {
@@ -29,13 +31,15 @@ interface Props {
   onBack?: () => void;
 }
 
-type Mode = "tram" | "bus" | "train";
+type Mode = "tram" | "bus" | "train" | "cable";
 const MODES: { mode: Mode; Icon: typeof TramIcon }[] = [
   { mode: "tram", Icon: TramIcon },
   { mode: "bus", Icon: BusIcon },
   { mode: "train", Icon: TrainIcon },
+  { mode: "cable", Icon: CableCarIcon },
 ];
-const modeOf = (r: Route): Mode => (r.mode === "TRAM" ? "tram" : r.mode === "RAIL" ? "train" : "bus");
+const modeOf = (r: Route): Mode =>
+  r.mode === "TRAM" ? "tram" : r.mode === "RAIL" ? "train" : r.mode === "CABLE_CAR" ? "cable" : "bus";
 
 /** The stop's lines, grouped by mode with its icon, a thin divider between groups (§1i). */
 function StopLines({ code }: { code: string }) {
@@ -92,6 +96,10 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const filtered = !!onlyLine && !!allGroups?.some((g) => g.routeId === onlyLine);
   const shownGroups = filtered ? allGroups?.filter((g) => g.routeId === onlyLine) : allGroups;
   const alerts = useStopAlerts(code, filtered ? onlyLine : null);
+  // M sends no times for the cable car, only the days it runs.
+  const { today } = useServiceToday(isCableCar(code) ? CABLE_CAR_ROUTE : null);
+  // No departures: the text waits for that answer, on the loading rows.
+  const waiting = today === "loading" && rows?.length === 0;
   const favourite = useFavorites((s) => s.stops.includes(code));
   const toggleFavourite = useFavorites((s) => s.toggleStop);
 
@@ -146,7 +154,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
           The lines strip under the name, then the disruptions, then the departures. */}
       <StopLines code={code} />
       {alerts.ranked.length > 0 && <AlertList alerts={alerts.ranked} routes={alerts.sorted} />}
-      {isLoading && !failure.show && <SkeletonRows kind="departures" count={4} label={t("stop.loading")} />}
+      {(isLoading || waiting) && !failure.show && <SkeletonRows kind="departures" count={4} label={t("stop.loading")} />}
       {failure.show && (
         <div className="stop-error">
           <p className="error-text" role="alert">{t("stop.error")}</p>
@@ -174,7 +182,9 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
           </button>
         </div>
       )}
-      {rows && rows.length === 0 && <p className="muted">{t("stop.noDepartures")}</p>}
+      {rows && rows.length === 0 && !waiting && (
+        <p className="muted">{t(today === "runs" || today === "closed" ? `cable.${today}` : "stop.noDepartures")}</p>
+      )}
       {shownGroups && shownGroups.length > 0 && <StopDepartures groups={shownGroups} now={now} label={t("stop.departures")} stopCode={code} />}
       {filtered && onAllLines && (
         <button type="button" className="text-button stop-all-lines" onClick={onAllLines}>

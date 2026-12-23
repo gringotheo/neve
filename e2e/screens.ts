@@ -170,6 +170,8 @@ export const SCREENS: Screen[] = [
   { name: "stop, live refresh", path: `/?arret=${STOP_CODE}`, ready: stopReady, states: [stopRefresh()] },
   // Disruptions and the fiche change by the hour: mocked. The rest of the line is static network data.
   { name: "line", path: "/?ligne=SEM:A", states: withSetup(mockLine) },
+  // No stops in M's timetable: its own page, two stations and whether it runs.
+  { name: "line, cable car", path: "/?ligne=BUL%3ABUL" },
   // Idle, it reads the static network and the current disruptions: only the latter is mocked.
   { name: "Itinéraire", path: "/itineraire", states: withSetup(mockEvents) },
   { name: "Horaires", path: "/horaires" },
