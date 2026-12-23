@@ -4,6 +4,7 @@ import { SkeletonRows } from "../components/Skeleton";
 import { useShapeRules, useStopRoutes, useStops } from "../hooks/useNetwork";
 import { useDepartures } from "../hooks/useDepartures";
 import { useHeldError } from "../hooks/useHeldError";
+import { useLongTitle } from "../hooks/useLongTitle";
 import { useFavorites } from "../store/favorites";
 import { StarButton } from "../components/StarButton";
 import { BackIcon, BusIcon, CableCarIcon, CloseIcon, NavigateIcon, OfflineIcon, TrainIcon, TramIcon } from "../components/Icons";
@@ -106,6 +107,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const stop = useMemo(() => stops.data?.find((s) => s.code === code), [stops.data, code]);
   const navigate = useNavigate();
   const setTripTo = useTrip((s) => s.setTo);
+  useLongTitle(heading, stop?.name);
 
   // Tell screen-reader users which stop just opened.
   useEffect(() => {

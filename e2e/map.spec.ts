@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockLine, mockStop } from "./mocks";
-import { CABLE_CALENDAR } from "../src/test/fixtures";
+import { CABLE_CALENDAR, CLUSTERS, PARKINGS } from "../src/test/fixtures";
 
 // Real-map checks (live M API + OpenFreeMap). They guard against the
 // bugs that unit tests can't see: a 0 px map, a worker that fails to load,
@@ -1040,4 +1040,97 @@ test("cable car page: the stations don't move when a short answer lands", async 
   release();
   await expect(page.getByText("Fermé aujourd'hui").filter({ visible: true })).toBeVisible();
   expect(await tops()).toEqual(before);
+});
+
+// The sheet title's size, and whether any letter goes past the title's own box.
+const title = (page: Page) =>
+  page.locator(".stop-title h2").evaluate(async (el) => {
+    // Two frames first: a size still in transition reads as the old one.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = el.getBoundingClientRect();
+    const spills = [...range.getClientRects()].some((r) => r.right > box.right + 0.5);
+    return { size: getComputedStyle(el).fontSize, spills };
+  });
+
+// Another stop or place on the same page: the same sheet and the same title element.
+const openInPlace = (page: Page, url: string) =>
+  page.evaluate((to) => {
+    history.pushState(null, "", to);
+    dispatchEvent(new PopStateEvent("popstate"));
+  }, url);
+
+test("a stop title with a word too long for a narrow screen is set smaller, and back for the next stop", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?arret=BUL%3ABASTILLE");
+  const heading = page.locator(".stop-title h2");
+  await expect(heading).toHaveText("Téléphérique Grenoble-Bastille", { timeout: 20_000 });
+  await expect.poll(() => title(page)).toEqual({ size: "22px", spills: false });
+  await expect(heading).toBeFocused();
+
+  // Same page, same sheet: another stop opens in the same title.
+  await openInPlace(page, "/?arret=SEM%3AGENVH");
+  await expect(heading).toHaveText("Victor Hugo");
+  await expect.poll(() => title(page)).toEqual({ size: "28px", spills: false });
+
+  // More room: the long name keeps the normal size.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?arret=BUL%3ABASTILLE");
+  await expect(heading).toHaveText("Téléphérique Grenoble-Bastille", { timeout: 20_000 });
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => title(page)).toEqual({ size: "28px", spills: false });
+  // And the room shrinking under an open sheet is enough to change it.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await expect.poll(() => title(page)).toEqual({ size: "22px", spills: false });
+});
+
+test("with reduced motion, the title is still measured at its normal size from one long name to the next", async ({ page }) => {
+  // Made-up stop list, so the three names stay as they are.
+  const names = ["Hameau des Chaumières", "Chamechaude", "Victor Hugo"];
+  await page.route(/\/points\/json\?types=clusters/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        type: "FeatureCollection",
+        features: names.map((name, i) => {
+          const { lat, lon, ...props } = CLUSTERS[0];
+          return { type: "Feature", properties: { type: "clusters", epci: "LaMetro", ...props, code: `SEM:T${i}`, name }, geometry: { type: "Point", coordinates: [lon, lat] } };
+        }),
+      }),
+    })
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?arret=SEM%3AT0");
+  const heading = page.locator(".stop-title h2");
+  await expect(heading).toHaveText(names[0], { timeout: 20_000 });
+  await expect.poll(() => title(page)).toEqual({ size: "22px", spills: false });
+  await openInPlace(page, "/?arret=SEM%3AT1");
+  await expect(heading).toHaveText(names[1]);
+  await expect.poll(() => title(page)).toEqual({ size: "22px", spills: false });
+  await openInPlace(page, "/?arret=SEM%3AT2");
+  await expect(heading).toHaveText(names[2]);
+  await expect.poll(() => title(page)).toEqual({ size: "28px", spills: false });
+});
+
+test("a place title with a word too long even set smaller is broken, and the next place is back to normal", async ({ page }) => {
+  const [, hoche, chavant] = PARKINGS;
+  await page.route(/\/points\/json\?types=parking&/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ type: "FeatureCollection", features: [{ ...hoche, properties: { ...hoche.properties, nom: "STMicroelectronics - Nord" } }, chavant] }),
+    })
+  );
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto("/?lieu=parking%3A38185-P-003");
+  const heading = page.locator(".stop-title h2");
+  await expect(heading).toHaveText("STMicroelectronics - Nord", { timeout: 20_000 });
+  await expect.poll(() => title(page)).toEqual({ size: "22px", spills: false });
+  await expect(heading).toBeFocused();
+  await openInPlace(page, "/?lieu=parking%3A38185-P-009");
+  await expect(heading).toHaveText("Chavant");
+  await expect.poll(() => title(page)).toEqual({ size: "28px", spills: false });
 });

@@ -9,6 +9,7 @@ import { walkMinutes } from "../lib/leave";
 import { BackIcon, CloseIcon, ExternalIcon, NavigateIcon, PlayIcon, WalkIcon } from "../components/Icons";
 import { PoiTile } from "../components/PoiTile";
 import { useHeldError } from "../hooks/useHeldError";
+import { useLongTitle } from "../hooks/useLongTitle";
 import { useCamVideos, useParkingLive, usePois } from "../hooks/usePois";
 import { citizFree, parkingFree, parsePoiKey, pinIcon, poiKey, type CamPoi, type CitizCar, type Poi, type PlugType } from "../lib/poi";
 import { withCamVideos } from "../lib/sharedMobility";
@@ -56,6 +57,9 @@ export function PoiSummary({ poiKey: key, onClose, onBack }: Props) {
   const subtitle = poi ? [poi.city, t(`poi.kind.${poi.kind}`)].filter(Boolean).join(" · ") : kind ? t(`poi.kind.${kind}`) : "";
   // A Voi has no name: "Trottinette Voi" / "Vélo Voi".
   const title = (p: Poi) => (p.kind === "voi" ? t(`poi.voi.${p.vehicle}`) : p.name);
+  // Nothing yet while it loads: the title is a placeholder.
+  const shownTitle = poi ? title(poi) : missing ? t(kind === "voi" ? "poi.voi.gone" : "poi.missing") : undefined;
+  useLongTitle(heading, shownTitle);
 
   return (
     <div className="stop-summary poi-summary">
@@ -68,11 +72,7 @@ export function PoiSummary({ poiKey: key, onClose, onBack }: Props) {
         {kind && <PoiTile kind={poi ? pinIcon(poi) : kind} size={40} />}
         <div className="stop-title">
           <h2 ref={heading} tabIndex={-1}>
-            {poi ? (
-              title(poi)
-            ) : missing ? (
-              t(kind === "voi" ? "poi.voi.gone" : "poi.missing")
-            ) : (
+            {shownTitle ?? (
               <>
                 <span className="skeleton skeleton-big skeleton-title" aria-hidden="true" />
                 <span className="sr-only">{t("stop.loading")}</span>
