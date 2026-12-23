@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockEvents, mockLine, mockStop } from "./mocks";
-import { CABLE_CALENDAR, CLUSTERS, PARKINGS } from "../src/test/fixtures";
+import { CABLE_CALENDAR, CLUSTERS, EVENTS, PARKINGS } from "../src/test/fixtures";
 
 // Real-map checks (live M API + OpenFreeMap). They guard against the
 // bugs that unit tests can't see: a 0 px map, a worker that fails to load,
@@ -910,6 +910,197 @@ test("with reduced motion, pulling the sheet down to small keeps your stop in si
   await expect(page.locator(".sheet")).toHaveAttribute("data-size", "small");
   await expect(page.locator(".sheet-body")).toHaveCSS("max-height", "134px");
   expect(await hiddenPartOfYourStop(page)).toBeLessThanOrEqual(1);
+});
+
+// A disruption banner opens in place, in a header that can't be scrolled: the sheet rises just
+// enough for the whole message, then comes back.
+const BANNER_PAGES = [
+  { name: "a line", url: "/?ligne=SEM%3AC3" },
+  { name: "a stop", url: "/?arret=SEM%3AGENVH" },
+];
+
+async function openBannerPage(page: Page, url: string, extra = "", reducedMotion: "reduce" | "no-preference" = "reduce") {
+  await page.emulateMedia({ reducedMotion });
+  await mockStop(page);
+  await mockEvents(page);
+  if (extra) {
+    const c3 = EVENTS.SEM_1_C3;
+    await page.route(/\/dyn\/evt\/json/, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ SEM_1_C3: { ...c3, texte: c3.texte + extra } }) })
+    );
+  }
+  await page.goto(url);
+  await expect(page.locator(".alert summary")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", "medium");
+}
+
+const SHEET_BODY_PX = { small: "134px", medium: "284px", large: "648px" };
+async function settled(page: Page, size: keyof typeof SHEET_BODY_PX) {
+  await expect(page.locator(".sheet")).toHaveAttribute("data-size", size);
+  await expect(page.locator(".sheet-body")).toHaveCSS("max-height", SHEET_BODY_PX[size]);
+}
+
+// How many pixels of the open banner are out of the box: its top above it, or its message's end
+// under the sheet's or the screen's edge.
+const hiddenPartOfMessage = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const box = rect(".sheet-body");
+    const below = rect(".alert-body").bottom - Math.min(box.bottom, window.innerHeight);
+    return Math.max(0, box.top - rect(".alert").top, below);
+  });
+
+for (const { name, url } of BANNER_PAGES) {
+  for (const { message, extra, size } of [
+    { message: "a short message", extra: "", size: "medium" },
+    { message: "a long message", extra: " Les arrêts intermédiaires ne sont pas desservis.".repeat(12), size: "large" },
+  ] as const) {
+    test(`${name}: opening a disruption banner raises the small sheet until ${message} shows, closing lowers it`, async ({ page }) => {
+      await openBannerPage(page, url, extra);
+      await page.locator(".sheet-handle").focus();
+      await page.keyboard.press("ArrowDown");
+      await settled(page, "small");
+      await page.locator(".alert summary").click();
+      await settled(page, size);
+      expect(await hiddenPartOfMessage(page)).toBeLessThanOrEqual(1);
+      await page.locator(".alert summary").click();
+      await settled(page, "small");
+    });
+  }
+}
+
+test("opening a disruption banner leaves the scroll alone, with your stop marked", async ({ page }) => {
+  await openBannerPage(page, "/?ligne=SEM%3AC3", " Les arrêts intermédiaires ne sont pas desservis.".repeat(6));
+  const last = page.locator(".rail-stop").last();
+  await expect(last).toBeVisible({ timeout: 20_000 });
+  await last.locator("button.rail-link").click();
+  await expect(last).toHaveAttribute("data-here", "true");
+  const body = page.locator(".sheet-body");
+  await body.evaluate((el) => (el.scrollTop = 0));
+  await page.locator(".alert summary").click();
+  await settled(page, "large");
+  await page.waitForTimeout(500);
+  expect(await body.evaluate((el) => el.scrollTop)).toBe(0);
+});
+
+// Closing puts the content back where the reader was, even where the larger sheet couldn't scroll
+// that far.
+const LONG = " Les arrêts intermédiaires ne sont pas desservis.".repeat(12);
+const scrollTop = (page: Page) =>
+  page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return document.querySelector(".sheet-body")!.scrollTop;
+  });
+
+async function markStop(page: Page, which: "third" | "last") {
+  const stops = page.locator(".rail-stop");
+  const stop = which === "last" ? stops.last() : stops.nth(2);
+  await expect(stop).toBeVisible({ timeout: 20_000 });
+  await stop.locator("button.rail-link").click();
+  await expect(stop).toHaveAttribute("data-here", "true");
+}
+
+test("closing a disruption banner keeps the list where you had scrolled it, past your stop", async ({ page }) => {
+  await openBannerPage(page, "/?ligne=SEM%3AC3", LONG);
+  await markStop(page, "third");
+  await page.locator(".sheet-body").evaluate((el) => (el.scrollTop = 600));
+  const before = await scrollTop(page);
+  expect(before).toBeGreaterThan(400);
+  await page.locator(".alert summary").click();
+  await settled(page, "large");
+  await page.locator(".alert summary").click();
+  await settled(page, "medium");
+  expect(Math.abs((await scrollTop(page)) - before)).toBeLessThanOrEqual(1);
+});
+
+// The scroll once it has stayed the same for half a second: a smooth one ends after the slide.
+const stillScrollTop = (page: Page) =>
+  page.evaluate(async () => {
+    const body = document.querySelector(".sheet-body")!;
+    let last = body.scrollTop;
+    for (let still = 0; still < 10; still++) {
+      await new Promise((done) => setTimeout(done, 50));
+      if (body.scrollTop !== last) still = -1;
+      last = body.scrollTop;
+    }
+    return last;
+  });
+
+// The first stop row showing under the pinned header.
+const firstRowShown = (page: Page) =>
+  page.evaluate(() => {
+    const edge = document.querySelector(".line-top")!.getBoundingClientRect().bottom;
+    return [...document.querySelectorAll(".rail-stop")].findIndex((r) => r.getBoundingClientRect().bottom > edge + 1);
+  });
+
+test("closing a disruption banner leaves the list where you scrolled it while reading", async ({ page }) => {
+  await openBannerPage(page, "/?ligne=SEM%3AC3", LONG, "no-preference");
+  const stops = page.locator(".rail-stop");
+  await expect(stops.first()).toBeVisible({ timeout: 20_000 });
+  // Early enough on the line that the large sheet still has 200 px to scroll once the banner is open.
+  const here = stops.nth(4);
+  await here.locator("button.rail-link").click();
+  await expect(here).toHaveAttribute("data-here", "true");
+  await stillScrollTop(page);
+  await page.locator(".alert summary").click();
+  await settled(page, "large");
+  const opened = await stillScrollTop(page);
+  await page.locator(".sheet-body").evaluate((el) => (el.scrollTop += 200));
+  const scrolled = await stillScrollTop(page);
+  expect(scrolled - opened).toBeGreaterThan(150);
+  const row = await firstRowShown(page);
+  await page.locator(".alert summary").click();
+  await settled(page, "medium");
+  expect(Math.abs((await stillScrollTop(page)) - scrolled)).toBeLessThanOrEqual(1);
+  expect(await firstRowShown(page)).toBe(row);
+});
+
+// Near the end of the list the tall pinned header is pushed up past the sheet's edge, and the large
+// sheet can't scroll as far as the small one had.
+test("on your line's last stop, a banner shows whole from the small sheet, and closing restores the scroll", async ({ page }) => {
+  await openBannerPage(page, "/?ligne=SEM%3AC3", LONG);
+  await markStop(page, "last");
+  await page.locator(".sheet-handle").focus();
+  await page.keyboard.press("ArrowDown");
+  await settled(page, "small");
+  const before = await scrollTop(page);
+  await page.locator(".alert summary").click();
+  await settled(page, "large");
+  expect(await hiddenPartOfMessage(page)).toBeLessThanOrEqual(1);
+  // Cut short: otherwise there is nothing to restore here.
+  expect(await scrollTop(page)).toBeLessThan(before - 1);
+  await page.locator(".alert summary").click();
+  await settled(page, "small");
+  expect(Math.abs((await scrollTop(page)) - before)).toBeLessThanOrEqual(1);
+});
+
+test("a stop: closing a disruption banner leaves its title where you were reading it", async ({ page }) => {
+  await openBannerPage(page, "/?arret=SEM%3AGENVH", LONG);
+  await page.locator(".sheet-handle").focus();
+  await page.keyboard.press("ArrowDown");
+  await settled(page, "small");
+  // How far the banner's title is out of the box, under the pinned header or past the edge.
+  const hiddenPartOfTitle = () =>
+    page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const title = rect(".alert-title");
+      const bottom = Math.min(rect(".sheet-body").bottom, window.innerHeight);
+      return Math.max(0, rect(".sheet-body [data-sheet-sticky]").bottom - title.top, title.bottom - bottom);
+    });
+  // Not in view at the top of the list: otherwise going back to the top would pass.
+  await page.locator(".sheet-body").evaluate((el) => (el.scrollTop = 0));
+  expect(await hiddenPartOfTitle()).toBeGreaterThan(1);
+  await page.locator(".sheet-body").evaluate((el) => {
+    const top = (s: string) => el.querySelector(s)!.getBoundingClientRect();
+    el.scrollTop += top(".alert-title").top - top("[data-sheet-sticky]").bottom - 4;
+  });
+  expect(await hiddenPartOfTitle()).toBeLessThanOrEqual(1);
+  await page.locator(".alert summary").click();
+  await settled(page, "large");
+  await page.locator(".alert summary").click();
+  await settled(page, "small");
+  expect(await hiddenPartOfTitle()).toBeLessThanOrEqual(1);
 });
 
 // ★ lines show on home as logos under the favourite stops; a tap opens

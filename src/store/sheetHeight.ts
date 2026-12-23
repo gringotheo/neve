@@ -2,7 +2,8 @@
  * **One sheet height for the whole app** (was one height per kind of
  * sheet): Carte, Itinéraire, Horaires and what opens in them (a stop, a line, a trip, a place) all
  * keep the height the user last dragged the sheet to, medium at first. A few moments raise it for
- * a while (search, a line from Horaires, the fiche horaire, a trip: large; Démarrer: medium);
+ * a while (search, a line from Horaires, the fiche horaire, a trip: large; Démarrer: medium; an
+ * open disruption banner: as high as its message needs);
  * leaving them returns to this height, unless the user dragged meanwhile. Memory only.
  *
  * Also the last height shown, in px: a new screen's sheet starts there and slides to its own, so

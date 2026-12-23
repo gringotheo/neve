@@ -13,6 +13,7 @@ import { SHEET_SIZES, sheetHeights } from "../lib/sheetSizes";
 import { DUR } from "../lib/motion";
 import { revealInSheet } from "../lib/sheetReveal";
 import { useSheetFrame } from "../store/sheetFrame";
+import { SheetRaise } from "./sheetRaise";
 
 interface Props {
   /** Accessible name of the sheet region. */
@@ -41,8 +42,9 @@ const reducedMotion = () =>
  * medium 310, large 681 px of the area above the tab bar, capped on short screens
  * (`sheetHeights`). Drag the top bar, flick it, or use the handle button (click, or arrow keys),
  * so it works without a touch screen. One height for the whole app (`store/sheetHeight`), raised
- * for a while by `auto` moments. It never shrinks by itself: only a finger, or the end of a moment
- * the user ended (‹, ✕), brings it down.
+ * for a while by `auto` moments and open disruption banners (`SheetRaise`). It never shrinks by
+ * itself: only a finger, or the end of a moment the user ended (‹, ✕, closing the banner), brings
+ * it down.
  *
  * Its content has one layout at every height (like Apple / Google Maps):
  * growing only shows more of it, and it scrolls at every height. Nothing swaps while it moves.
@@ -63,11 +65,22 @@ export function BottomSheet({
   // One height for the whole app, or the moment's own. Already right on the
   // first frame (Itinéraire while typing): no slide after it.
   const [snap, setSnap] = useState(() => autoSnap ?? sharedSheetHeight());
+  // What open banners raise it to, over `snap`: for a while only, never the app's height.
+  const [raises, setRaises] = useState<{ id: object; to: number }[]>([]);
+  const shown = raises.reduce((high, r) => Math.max(high, r.to), snap);
+  const raised = shown > snap;
+  // Where the content goes when the user closes a banner that raised the sheet (`back`): where it
+  // was before opening, or where the reader has scrolled since (`rest`: where opening left it).
+  // Read at the click: opening already moves the scroll (the browser keeps what's below).
+  const clickedAt = useRef(0);
+  const held = useRef<{ at: number; rest: number | null; open: Set<object>; back: boolean } | null>(null);
   // The user's own choice (drag, handle, keys, "show the map"): it becomes the app's height.
   // Whether the last height change was the user's (false: a moment starting or ending).
   const [byUser, setByUser] = useState(false);
   const choose = useCallback((n: number) => {
     setSnap(n);
+    setRaises([]);
+    held.current = null;
     setByUser(true);
     setSharedSheetHeight(n);
   }, []);
@@ -118,6 +131,11 @@ export function BottomSheet({
     return () => ro.disconnect();
   }, []);
 
+  // A new moment has its own content: nothing to go back to. Before any banner it removes lets go.
+  useLayoutEffect(() => {
+    held.current = null;
+  }, [autoKey]);
+
   // A moment starts (search, a trip…): its height; it ends: back to the shared height (what the
   // user last chose, a drag during the moment included). Set during render, so the new content
   // never draws one frame at the old height.
@@ -125,6 +143,7 @@ export function BottomSheet({
   if (shownAuto !== autoKey) {
     setShownAuto(autoKey);
     setSnap(autoSnap ?? sharedSheetHeight());
+    setRaises([]);
     setByUser(false);
   }
 
@@ -142,14 +161,14 @@ export function BottomSheet({
   // the medium frame: the map never shrinks its subject into the thin strip
   // above a large sheet, and medium ↔ large doesn't move it.
   const setFrame = useSheetFrame((st) => st.setFrame);
-  const targetPx = Math.min(snaps[snap], snaps[1]);
+  const targetPx = Math.min(snaps[shown], snaps[1]);
   useEffect(() => {
-    if (height) setFrame(targetPx, SHEET_SIZES[snap]);
-  }, [targetPx, snap, height, setFrame]);
+    if (height) setFrame(targetPx, SHEET_SIZES[shown]);
+  }, [targetPx, shown, height, setFrame]);
 
   const clamp = useCallback((i: number) => Math.max(0, Math.min(top, i)), [top]);
-  const visible = dragVisible ?? (startPx !== null && !placed ? Math.min(startPx, height || startPx) : snaps[snap]);
-  const settledPx = snaps[snap];
+  const visible = dragVisible ?? (startPx !== null && !placed ? Math.min(startPx, height || startPx) : snaps[shown]);
+  const settledPx = snaps[shown];
   useEffect(() => {
     if (height) rememberSheetPx(settledPx);
   }, [height, settledPx]);
@@ -170,16 +189,23 @@ export function BottomSheet({
   // under the pinned header) or else its top. Again once the content's box has shrunk: from large,
   // the taller box can't scroll that far yet.
   // Lowered by a moment ending (back from the fiche, large → medium): the marked row comes back
-  // into view if the lower sheet hid it; a height the user chose leaves their scroll alone.
+  // into view if the lower sheet hid it; a height the user chose, or raised for a banner they are
+  // reading, leaves their scroll alone.
   useEffect(() => {
     if (!placed || dragVisible !== null) return;
     const smooth = !reducedMotion();
+    // A banner the user closed: back where they were, again once the box has its final height.
+    if (held.current?.back) {
+      body.current?.scrollTo?.({ top: held.current.at, behavior: smooth ? "smooth" : "auto" });
+      if (bodyPx === visible) held.current = null;
+      return;
+    }
     const anchor = body.current?.querySelector("[data-sheet-anchor]") ?? null;
-    if (snap === 0) {
+    if (shown === 0) {
       if (anchor) revealInSheet(anchor, { smooth, onlyIfHidden: false });
       else body.current?.scrollTo?.({ top: 0, behavior: smooth ? "smooth" : "auto" });
-    } else if (!byUser && anchor) revealInSheet(anchor, { smooth, onlyIfHidden: true });
-  }, [snap, placed, dragVisible, bodyPx, byUser]);
+    } else if (!byUser && !raised && anchor) revealInSheet(anchor, { smooth, onlyIfHidden: true });
+  }, [shown, raised, placed, dragVisible, bodyPx, visible, byUser]);
 
   // While the sheet slides to a new height, a focused field's text cursor is hidden: iOS draws it on
   // its own layer, which lagged behind the sliding field. Back once it settles.
@@ -241,11 +267,57 @@ export function BottomSheet({
     // Over half the screen: the map's + / − would meet layers + locate at the top, so they hide.
     host.toggleAttribute("data-sheet-high", visible > height * 0.5);
     // The map frames what the sheet is about on small and medium, not on large.
-    host.dataset.sheetSize = SHEET_SIZES[snap];
-  }, [visible, height, dragVisible, snap]);
+    host.dataset.sheetSize = SHEET_SIZES[shown];
+  }, [visible, height, dragVisible, shown]);
+
+  // Two frames on, the browser has made its own moves (scroll anchoring, cut by a larger box): a
+  // later difference is the reader's.
+  const noteRest = () => {
+    const h = held.current;
+    if (!h) return;
+    h.rest = null;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (held.current === h && body.current) h.rest = body.current.scrollTop;
+      })
+    );
+  };
+
+  // The lowest height, from the current one up, that shows all of `el`; large when none does. Both
+  // edges move together while the sheet slides, so the distance holds at any moment.
+  const raise = (el: Element) => {
+    const id = {};
+    // In a pinned header, measured from that header: near the end of a list a tall one is pushed up
+    // past the sheet's edge, so its place on screen is no longer the height it takes to show it.
+    const pinned = el.closest("[data-sheet-sticky]");
+    const from = pinned
+      ? pinned.getBoundingClientRect().top - GRAB_PX
+      : (sheet.current?.getBoundingClientRect().top ?? 0);
+    const need = el.getBoundingClientRect().bottom - from;
+    const fits = snaps.findIndex((px, i) => i >= shown && px >= need);
+    const to = fits === -1 ? top : fits;
+    if (to > snap) {
+      setRaises((all) => [...all, { id, to }]);
+      // Once released, coming down is like a moment ending.
+      setByUser(false);
+      held.current ??= { at: clickedAt.current, rest: null, open: new Set(), back: false };
+      held.current.open.add(id);
+      noteRest();
+    }
+    return (closed?: boolean) => {
+      // The last one: closed by the user, the scroll goes back; gone from the page, it doesn't.
+      const h = held.current;
+      if (h?.open.delete(id)) {
+        if (h.open.size) noteRest();
+        else if (closed) h.back = true;
+        else held.current = null;
+      }
+      setRaises((all) => all.filter((r) => r.id !== id));
+    };
+  };
 
   const onPointerDown = (e: ReactPointerEvent) => {
-    drag.current = { y: e.clientY, start: snaps[snap], t: performance.now(), moved: false };
+    drag.current = { y: e.clientY, start: snaps[shown], t: performance.now(), moved: false };
     // Capture at once: the bar is ~30 px tall and a drag leaves it immediately.
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   };
@@ -262,7 +334,7 @@ export function BottomSheet({
     if (!d || !d.moved) return;
     const dy = e.clientY - d.y;
     const speed = dy / Math.max(1, performance.now() - d.t); // px/ms, positive = down
-    const current = dragVisible ?? snaps[snap];
+    const current = dragVisible ?? snaps[shown];
     // The sheet follows the drag's direction (small → full took
     // two drags): let go right on a height → that one; otherwise the next height past the finger
     // in the direction it moved; a fast flick goes all the way. A tiny move snaps back.
@@ -285,19 +357,19 @@ export function BottomSheet({
       suppressClick.current = false;
       return;
     }
-    choose(snap >= top ? 0 : snap + 1);
+    choose(shown >= top ? 0 : shown + 1);
   };
   const onHandleKey = (e: ReactKeyboardEvent) => {
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      choose(clamp(snap + 1));
+      choose(clamp(shown + 1));
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      choose(clamp(snap - 1));
+      choose(clamp(shown - 1));
     }
   };
 
-  const atTop = snap >= top && dragVisible === null;
+  const atTop = shown >= top && dragVisible === null;
   return (
     <section
       ref={sheet}
@@ -305,8 +377,8 @@ export function BottomSheet({
       aria-label={label}
       // Whole pixels: a fractional offset blurs every letter in the sheet on non-retina screens.
       style={{ transform: height ? `translateY(${Math.round(height - visible)}px)` : undefined }}
-      data-snap={snap}
-      data-size={SHEET_SIZES[snap]}
+      data-snap={shown}
+      data-size={SHEET_SIZES[shown]}
       data-placed={placed || undefined}
     >
       <div
@@ -331,8 +403,24 @@ export function BottomSheet({
           onKeyDown={onHandleKey}
         />
       </div>
-      <div ref={body} className="sheet-body" style={{ maxHeight: height ? bodyPx - GRAB_PX : undefined }}>
-        {children}
+      <div
+        ref={body}
+        className="sheet-body"
+        style={{ maxHeight: height ? bodyPx - GRAB_PX : undefined }}
+        onClickCapture={(e) => {
+          const h = held.current;
+          const at = e.currentTarget.scrollTop;
+          if (h?.back) {
+            // Tapped while still sliding down: the place to go back to stands for this tap.
+            clickedAt.current = h.at;
+            held.current = null;
+          } else {
+            clickedAt.current = at;
+            if (h && h.rest !== null && Math.abs(at - h.rest) > 1) h.at = h.rest = at;
+          }
+        }}
+      >
+        <SheetRaise.Provider value={raise}>{children}</SheetRaise.Provider>
       </div>
     </section>
   );
