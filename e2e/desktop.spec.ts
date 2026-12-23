@@ -111,6 +111,8 @@ test("the lines card opens next to its button without dimming the map", async ({
 
 for (const scheme of ["light", "dark"] as const) {
   test(`no accessibility violations on a computer (${scheme})`, async ({ page }) => {
+    // Seven page loads and seven accessibility scans in one test: too long for the default limit when the suite runs in parallel.
+    test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const path of ["/", "/?arret=SEM%3AGENVH", "/horaires", "/titres", "/reglages", "/reglages/sources"]) {
       await page.goto(path);
