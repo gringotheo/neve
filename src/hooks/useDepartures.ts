@@ -93,6 +93,8 @@ export function useDepartures(code: string | null, perRow = 3) {
     isError: !query.data && (query.isError ? !noLive || plannedGone : showPlanned && plannedGone),
     /** Times from the saved timetable: the stop's real time can't be had right now. */
     planned: !!rows && showPlanned,
+    /** M's own answer holds nothing. Empty rows don't say that: gone and cancelled passages are dropped. */
+    answeredNone: query.data?.length === 0,
     refetch: query.refetch,
     /** Minutes since the last successful update, when it's too old to call live; else null. */
     staleMinutes: stale ? Math.floor((now - updatedAt) / 60) : null,

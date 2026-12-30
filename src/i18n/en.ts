@@ -166,6 +166,7 @@ export const en: Shape<typeof fr> = {
     error: "Couldn't load the departures for this stop.",
     retry: "Try again",
     noDepartures: "No departures planned right now.",
+    gone: "M no longer lists this stop (renamed or removed).",
     lines: "Lines at this stop",
     mode: { tram: "Tram", bus: "Bus", train: "Train", cable: "Cable car" },
   },

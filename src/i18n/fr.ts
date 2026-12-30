@@ -163,6 +163,7 @@ export const fr = {
     error: "Impossible de charger les départs de cet arrêt.",
     retry: "Réessayer",
     noDepartures: "Aucun départ prévu pour le moment.",
+    gone: "M ne liste plus cet arrêt (renommé ou supprimé).",
     lines: "Lignes à cet arrêt",
     mode: { tram: "Tram", bus: "Bus", train: "Train", cable: "Téléphérique" },
   },

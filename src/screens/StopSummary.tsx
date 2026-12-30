@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SkeletonRows } from "../components/Skeleton";
 import { useShapeRules, useStopRoutes, useStops } from "../hooks/useNetwork";
@@ -88,7 +88,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   const stops = useStops();
-  const { rows, now, isLoading, isError, refetch, staleMinutes } = useDepartures(code, 2);
+  const { rows, now, isLoading, isError, answeredNone, refetch, staleMinutes } = useDepartures(code, 2);
   const failure = useHeldError(isError, !!rows, code);
   const starredLines = useFavorites((s) => s.lines);
   const starred = useMemo(() => new Set(starredLines), [starredLines]);
@@ -99,15 +99,23 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
   const alerts = useStopAlerts(code, filtered ? onlyLine : null);
   // M sends no times for the cable car, only the days it runs.
   const { today } = useServiceToday(isCableCar(code) ? CABLE_CAR_ROUTE : null);
-  // No departures: the text waits for that answer, on the loading rows.
-  const waiting = today === "loading" && rows?.length === 0;
+  // No departures: the text waits, on the loading rows, for the stop list (and the cable car's days).
+  const waiting = rows?.length === 0 && (today === "loading" || stops.isLoading);
   const favourite = useFavorites((s) => s.stops.includes(code));
   const toggleFavourite = useFavorites((s) => s.toggleStop);
 
   const stop = useMemo(() => stops.data?.find((s) => s.code === code), [stops.data, code]);
+  // A code M removed or renamed: not in its list and, asked live, no departures. Both are needed,
+  // as the saved list can be a day older than a new stop.
+  const gone = !!stops.data && !stop && answeredNone;
+  const title = stop?.name ?? (gone ? t("home.goneTitle") : undefined);
+  // A gone stop only has a ☆ to remove a favourite; it stays while open, to undo the tap.
+  const [starKept, setStarKept] = useState<string | null>(null);
+  const keep = (gone && favourite) || starKept === code ? code : null;
+  if (keep !== starKept) setStarKept(keep);
   const navigate = useNavigate();
   const setTripTo = useTrip((s) => s.setTo);
-  useLongTitle(heading, stop?.name);
+  useLongTitle(heading, title);
 
   // Tell screen-reader users which stop just opened.
   useEffect(() => {
@@ -125,7 +133,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
         )}
         <div className="stop-title">
           <h2 ref={heading} tabIndex={-1}>
-            {stop?.name ?? "…"}
+            {title ?? "…"}
           </h2>
           {stop?.city && <p className="muted">{stop.city}</p>}
         </div>
@@ -144,7 +152,7 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
             <NavigateIcon size={20} />
           </button>
         )}
-        <StarButton label={t("stop.favourite")} on={favourite} onToggle={() => toggleFavourite(code)} />
+        {(!gone || keep) && <StarButton label={t("stop.favourite")} on={favourite} onToggle={() => toggleFavourite(code)} />}
         {!onBack && (
           <button type="button" className="icon-button soft" aria-label={t("stop.close")} onClick={onClose}>
             <CloseIcon size={20} />
@@ -185,7 +193,9 @@ export function StopSummary({ code, onlyLine, onAllLines, onClose, onBack }: Pro
         </div>
       )}
       {rows && rows.length === 0 && !waiting && (
-        <p className="muted">{t(today === "runs" || today === "closed" ? `cable.${today}` : "stop.noDepartures")}</p>
+        <p className="muted">
+          {t(gone ? "stop.gone" : today === "runs" || today === "closed" ? `cable.${today}` : "stop.noDepartures")}
+        </p>
       )}
       {shownGroups && shownGroups.length > 0 && <StopDepartures groups={shownGroups} now={now} label={t("stop.departures")} stopCode={code} />}
       {filtered && onAllLines && (

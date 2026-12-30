@@ -168,6 +168,8 @@ export const SCREENS: Screen[] = [
   // M answers [] for this stop at night: its departures are mocked so the rows show at any hour.
   { name: "stop", path: `/?arret=${STOP_CODE}`, ready: stopReady, states: withSetup(mockStop) },
   { name: "stop, live refresh", path: `/?arret=${STOP_CODE}`, ready: stopReady, states: [stopRefresh()] },
+  // A code M no longer has: no list entry, no departures, at any hour.
+  { name: "stop M no longer lists", path: "/?arret=TPV%3AS0000000", ready: (p) => p.getByRole("heading", { name: "Arrêt introuvable" }).waitFor() },
   // Disruptions and the fiche change by the hour: mocked. The rest of the line is static network data.
   { name: "line", path: "/?ligne=SEM:A", states: withSetup(mockLine) },
   // No stops in M's timetable: its own page, two stations and whether it runs.

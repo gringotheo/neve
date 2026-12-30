@@ -429,6 +429,132 @@ describe("map screen: accessibility", () => {
   });
 });
 
+describe("map screen: a link to a stop M no longer lists", () => {
+  const GONE = "/?arret=TPV%3AS0000000";
+  /** As for a removed code: not in M's list, and no departures (M answers 204). */
+  const removed = (more: Record<string, unknown> = {}) =>
+    apiFetch({ "/clusters/TPV%3AS0000000/routes": [], "/clusters/TPV%3AS0000000/stoptimes": [], ...more });
+  const title = () => screen.getByRole("heading", { level: 2 });
+  const star = () => screen.queryByRole("button", { name: "Favori" });
+  const WHY = "M ne liste plus cet arrêt (renommé ou supprimé).";
+  const NONE = "Aucun départ prévu pour le moment.";
+
+  it("says so instead of « no departures », with no ☆", async () => {
+    vi.stubGlobal("fetch", vi.fn(removed()));
+    const { container } = renderMap(GONE);
+    expect(await screen.findByText(WHY)).toBeInTheDocument();
+    expect(title()).toHaveTextContent("Arrêt introuvable");
+    expect(screen.queryByText(NONE)).toBeNull();
+    expect(star()).toBeNull();
+    expect(screen.getByRole("button", { name: "Fermer l'arrêt" })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("keeps the ☆ of a favourite, so it can be removed and put back", async () => {
+    useFavorites.setState({ stops: ["TPV:S0000000"] });
+    vi.stubGlobal("fetch", vi.fn(removed()));
+    const user = userEvent.setup();
+    const { container } = renderMap(GONE);
+    await screen.findByText(WHY);
+    expect(star()).toHaveAttribute("aria-pressed", "true");
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(star()!);
+    expect(useFavorites.getState().stops).toEqual([]);
+    expect(star()).toHaveAttribute("aria-pressed", "false");
+    expect(star()).toHaveFocus();
+    await user.click(star()!);
+    expect(useFavorites.getState().stops).toEqual(["TPV:S0000000"]);
+  });
+
+  it.each(["/points/json?types=clusters", "/stoptimes"])("shows neither text while %s is still to answer", async (slow) => {
+    const ok = removed();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const fetched = vi.fn((input: RequestInfo | URL) => (String(input).includes(slow) ? gate.then(() => ok(input)) : ok(input)));
+    vi.stubGlobal("fetch", fetched);
+    renderMap(GONE);
+    // Everything else has answered.
+    await waitFor(() => expect(fetched.mock.calls.some(([u]) => String(u).includes(slow))).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(title()).toHaveTextContent("…");
+    expect(screen.getByText("Chargement des départs…")).toBeInTheDocument();
+    expect(screen.queryByText(WHY)).toBeNull();
+    expect(screen.queryByText(NONE)).toBeNull();
+    await act(async () => release());
+    expect(await screen.findByText(WHY)).toBeInTheDocument();
+  });
+
+  it("a code missing from the list but with departures shows them as before (a brand new stop)", async () => {
+    vi.stubGlobal("fetch", vi.fn(removed({ "/clusters/TPV%3AS0000000/stoptimes": stopTimes(Date.now() / 1000) })));
+    renderMap(GONE);
+    await screen.findByRole("list", { name: "Prochains départs" });
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveAttribute("data-stops", "2"));
+    expect(title()).toHaveTextContent("…");
+    expect(screen.queryByText(WHY)).toBeNull();
+    expect(star()).not.toBeNull();
+  });
+
+  it.each([
+    ["a passage already gone", { realtimeDeparture: -600 }],
+    ["a cancelled passage", { cancelled: true }],
+  ])("a brand new stop whose answer holds only %s is not « introuvable »", async (_, change) => {
+    const [first] = stopTimes(Date.now() / 1000);
+    const only = [{ ...first, times: [{ ...first.times[0], ...change }] }];
+    vi.stubGlobal("fetch", vi.fn(removed({ "/clusters/TPV%3AS0000000/stoptimes": only })));
+    renderMap(GONE);
+    expect(await screen.findByText(NONE)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveAttribute("data-stops", "2"));
+    expect(screen.queryByText(WHY)).toBeNull();
+    expect(title()).toHaveTextContent("…");
+    expect(star()).not.toBeNull();
+  });
+
+  it.each([
+    ["M's error", () => Promise.resolve(new Response("{}", { status: 500 }))],
+    ["no network", () => Promise.reject(new TypeError("offline"))],
+  ])("departures failed (%s): the error, never « introuvable »", async (_, fail) => {
+    const ok = removed();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => (/stoptimes|ficheHoraires|\/routes$/.test(String(input)) && String(input).includes("TPV") ? fail() : ok(input)))
+    );
+    renderMap(GONE);
+    expect(await screen.findByRole("alert", undefined, { timeout: 4000 })).toHaveTextContent("Impossible de charger les départs de cet arrêt.");
+    expect(title()).toHaveTextContent("…");
+    expect(screen.queryByText(WHY)).toBeNull();
+  });
+
+  it("no network, saved times with nothing in them: not « introuvable »", async () => {
+    // Its one line has a saved day, but no passage at this code.
+    const ok = removed({ "/clusters/TPV%3AS0000000/routes": [ROUTES[2]] });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => (String(input).includes("/stoptimes") ? Promise.reject(new TypeError("offline")) : ok(input)))
+    );
+    renderMap(GONE);
+    expect(await screen.findByText(NONE, undefined, { timeout: 4000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("map")).toHaveAttribute("data-stops", "2"));
+    expect(screen.queryByText(WHY)).toBeNull();
+  });
+
+  it("an old code still in the list, hidden, keeps its name and its « no departures »", async () => {
+    const alias = { type: "clusters", code: "SE2:VH", id: "SE2:VH", city: "Grenoble", name: "Victor Hugo", visible: false };
+    const list = { features: [{ properties: alias, geometry: { coordinates: [5.7252, 45.1891] } }] };
+    const ok = apiFetch({ "/clusters/SE2%3AVH/routes": [], "/clusters/SE2%3AVH/stoptimes": [] });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).includes("types=clusters") ? Promise.resolve(Response.json(list)) : ok(input)
+      )
+    );
+    renderMap("/?arret=SE2%3AVH");
+    expect(await screen.findByText(NONE)).toBeInTheDocument();
+    expect(title()).toHaveTextContent("Victor Hugo");
+    expect(screen.queryByText(WHY)).toBeNull();
+    expect(star()).not.toBeNull();
+  });
+});
+
 describe("map screen: favourites", () => {
   it("shows only the Ajouter tile when there are none, and it leads to the search field", async () => {
     const user = userEvent.setup();
