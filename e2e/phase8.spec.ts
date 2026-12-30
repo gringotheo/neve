@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { mockCitiz } from "./mocks";
 
 // Extra layers on the real map (live M API + OpenFreeMap): unit tests use a map stand-in, so only these
 // prove the new layers are really drawn (the "black map" lesson).
@@ -58,10 +59,11 @@ test("Citiz, Voi and road traffic switched on are drawn on the real map, traffic
 });
 
 test("a Citiz pin tap opens its card", async ({ page }) => {
+  await mockCitiz(page);
   await page.goto("/");
   await waitForMap(page);
   await switchOn(page, ["Autopartage Citiz"]);
-  // Randon (station 727), from M's feed.
+  // Randon (station 727), where the fixtures have a free car.
   const randon: [number, number] = [5.738570213317871, 45.19882583618164];
   await page.evaluate((c) => (window as unknown as { __mAltMap: MapHandle }).__mAltMap.jumpTo({ center: c, zoom: 15.5 }), randon);
   await waitForMap(page);
@@ -71,7 +73,9 @@ test("a Citiz pin tap opens its card", async ({ page }) => {
   await page.mouse.click(box.x + pt.x + 2, box.y + pt.y);
   await expect(page.getByRole("heading", { level: 2, name: "Randon" })).toBeVisible();
   await expect(page).toHaveURL(/lieu=citiz%3A727/);
-  await expect(page.getByRole("list", { name: "Voitures" })).toBeVisible();
+  const cars = page.getByRole("list", { name: "Voitures" });
+  await expect(cars).toBeVisible();
+  await expect(cars.locator('li[data-state="free"]')).toBeVisible();
 });
 
 test("a webcam's video loads only on the tap, then plays", async ({ page }) => {

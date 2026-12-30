@@ -56,6 +56,9 @@ export const mockEvents = (page: Page) => mockFromFixtures(page, ["/dyn/evt/json
 /** A line's screen: its disruptions and its timetable (the fiche) answer the same at any hour. */
 export const mockLine = (page: Page) => mockFromFixtures(page, ["/dyn/evt/json", "/ficheHoraires/json"]);
 
+/** Citiz stations and cars: live, a station can have no car, and then its card draws no list. */
+export const mockCitiz = (page: Page) => mockFromFixtures(page, ["/gbfs/citiz_grenoble/"]);
+
 /** Itinéraire with a trip answered: the planner is mocked, the stop search is the live one. */
 export async function mockTrips(page: Page) {
   await page.route(/\/routers\/default\/plan/, (route) =>
