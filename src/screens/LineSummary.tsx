@@ -6,6 +6,7 @@ import { useServiceToday } from "../hooks/useRouteCalendar";
 import { useDepartures, useNowSeconds } from "../hooks/useDepartures";
 import { useDirectionNames, useLineTimetable, useNextTrip } from "../hooks/useTimetable";
 import { useFlip } from "../hooks/useFlip";
+import { useLongTitle } from "../hooks/useLongTitle";
 import { useDisruptionsFor } from "../hooks/useDisruptions";
 import { useFavorites } from "../store/favorites";
 import { BackIcon, ClockIcon, MoonIcon } from "../components/Icons";
@@ -336,6 +337,8 @@ export function LineHead({
   const route = routes.data?.find((r) => r.id === routeId);
   const favourite = useFavorites((s) => s.lines.includes(routeId));
   const toggleFavourite = useFavorites((s) => s.toggleLine);
+  const kind = route ? t(`line.kind.${lineKind(route)}`) : undefined;
+  useLongTitle(headingRef, kind);
   return (
     // Pinned at the top of a phone sheet while its content scrolls (`data-sheet-sticky`).
     <div className="line-head" data-sheet-sticky="">
@@ -353,8 +356,8 @@ export function LineHead({
       )}
       <div className="line-title">
         {/* The kind is shown (the logo says "C3"); screen readers hear "Chrono C3". */}
-        <h2 ref={headingRef} tabIndex={-1} aria-label={route ? `${t(`line.kind.${lineKind(route)}`)} ${lineName(route)}` : undefined}>
-          {route ? t(`line.kind.${lineKind(route)}`) : "…"}
+        <h2 ref={headingRef} tabIndex={-1} aria-label={route ? `${kind} ${lineName(route)}` : undefined}>
+          {kind ?? "…"}
         </h2>
         {stops !== undefined && <p className="muted">{t("line.stops", { count: stops })}</p>}
       </div>

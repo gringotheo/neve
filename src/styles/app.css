@@ -2489,6 +2489,7 @@ div.info-card {
 .line-title {
   flex: 1;
   min-width: 0;
+  margin-right: -2px; /* a little of the gap: "Chrono" keeps its size on a 375 px phone */
 }
 
 .line-title h2 {
@@ -2497,6 +2498,13 @@ div.info-card {
   font-weight: 800;
   letter-spacing: -0.01em;
   line-height: 1.15;
+  transition-property: none; /* `useLongTitle` measures at once, as on `.stop-title h2` */
+}
+
+/* A kind wider than the room beside the buttons ("Proximo" on a small phone). */
+.line-title h2[data-long] {
+  font-size: 16px;
+  overflow-wrap: break-word;
 }
 
 .line-title p {

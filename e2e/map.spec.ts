@@ -694,9 +694,14 @@ test("phone: back from Compte, the same map is shown at once and can still be dr
 // Motion rule 1 "never blank": after a refresh on a line's fiche, the first
 // tap on "Arrêts" showed only "Chargement des horaires…" for a moment (its page was not asked yet).
 test("after a refresh on the fiche, Arrêts shows the stops at once, never an empty loading", async ({ page }) => {
+  // The stops' page is fetched in the background; listen before loading so a quick answer isn't missed.
+  const stopsPage = page.waitForResponse((r) => r.ok() && /ficheHoraires\/json\?route=SEM%3AA&.*nbTrips=60$/.test(r.url()));
+  // The page the app asks for changes every 10 minutes: hold the clock so both views ask for the same one.
+  await page.clock.setFixedTime(new Date());
   await page.goto("/horaires/SEM%3AA?fiche=1&sens=0");
   await expect(page.locator(".timetable tr").first()).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(2500); // the stops' page is fetched in the background meanwhile
+  await (await stopsPage).finished();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done)))); // give the app a moment to read the answer
   await page.evaluate(() => {
     const w = window as unknown as { __sawLoading: boolean };
     w.__sawLoading = false;
@@ -707,6 +712,36 @@ test("after a refresh on the fiche, Arrêts shows the stops at once, never an em
   await page.getByRole("button", { name: "Arrêts" }).click();
   await expect(page.locator(".rail-stop").first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __sawLoading: boolean }).__sawLoading)).toBe(false);
+});
+
+test("on a small phone a long line kind gets smaller instead of running under the button", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await mockLine(page);
+  const name = page.locator(".line-title h2");
+  // Space between the end of the name's text (not of its box) and the button beside it.
+  const clear = () =>
+    name.evaluate((h) => {
+      const text = document.createRange();
+      text.selectNodeContents(h);
+      return h.closest(".line-head")!.querySelector(".soft-pill")!.getBoundingClientRect().left - text.getBoundingClientRect().right;
+    });
+  await page.goto("/horaires/SEM%3AC5");
+  await expect(name).toHaveText("Chrono", { timeout: 20_000 });
+  // Smaller only once the real font is in: the fallback one is narrow enough to fit.
+  await expect(name).toHaveCSS("font-size", "16px");
+  await expect.poll(clear).toBeGreaterThanOrEqual(4);
+  // 15 px more and "Chrono" fits at its normal size (the font is in, so this is the real width).
+  await page.setViewportSize({ width: 375, height: 667 });
+  await expect(name).toHaveCSS("font-size", "22px");
+  await page.setViewportSize({ width: 360, height: 640 });
+  // The other button, "Arrêts" on the fiche, leaves more room: back to the normal size.
+  await page.getByRole("button", { name: "Fiche horaire" }).click();
+  await expect(name).toHaveCSS("font-size", "22px");
+  await page.getByRole("button", { name: "Arrêts" }).click();
+  await expect.poll(clear).toBeGreaterThanOrEqual(4);
+  await page.goto("/horaires/SEM%3AA");
+  await expect(name).toHaveText("Tram", { timeout: 20_000 });
+  await expect(name).toHaveCSS("font-size", "22px");
 });
 
 // tapping a departure while the stop's sheet was still sliding in scrolled the
