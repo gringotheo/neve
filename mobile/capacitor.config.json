@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.gringotheo.neve",
+  "appName": "Névé",
+  "webDir": "www",
+  "server": {
+    "url": "https://gringotheo.github.io/neve/",
+    "errorPath": "index.html",
+    "allowNavigation": ["pass.mobilites-m.fr"]
+  },
+  "ios": {
+    "limitsNavigationsToAppBoundDomains": true
+  }
+}

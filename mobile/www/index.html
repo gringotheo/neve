@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Névé</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #f3f6f6; --text: #16323a; --muted: #55696e; --accent: #1f7573; --on-accent: #ffffff; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #0e1819; --text: #e4eded; --muted: #9db2b5; --accent: #3db5b2; --on-accent: #0e1819; }
+      }
+      body {
+        margin: 0; min-height: 100vh; box-sizing: border-box; padding: 24px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, system-ui, sans-serif;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { margin: 0 0 24px; max-width: 30ch; color: var(--muted); }
+      a {
+        display: flex; align-items: center; justify-content: center; width: 100%; max-width: 320px; height: 52px;
+        border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
+      }
+      a:active { opacity: 0.7; }
+    </style>
+  </head>
+  <body>
+    <h1>Impossible d’ouvrir Névé</h1>
+    <p>Le site ne répond pas. Vérifiez votre connexion internet, puis réessayez.</p>
+    <!-- The full address with its last slash: any other one is opened in Safari. -->
+    <a href="https://gringotheo.github.io/neve/">Réessayer</a>
+  </body>
+</html>
