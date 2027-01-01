@@ -1,0 +1,240 @@
+# Builds the iPhone app of mobile/, signs it and sends it to TestFlight, for internal testers only.
+# Started by hand: Actions > iPhone app to TestFlight > Run workflow, then approve the run.
+#
+# Logs of a public repository are public: nothing is uploaded as an artifact, and whatever names the
+# Apple account is hidden from the log. Changing account means changing BUNDLE_ID below (Apple never
+# frees an ID once a build was uploaded under it) and the secrets of the "testflight" environment:
+#   IOS_P12_BASE64, IOS_P12_PASSWORD   Apple Distribution certificate and its key
+#   IOS_PROFILE_BASE64                 App Store provisioning profile of the app
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect API key used to upload
+# The environment must require a reviewer and allow the main branch only.
+name: iPhone app to TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  # Catches setup mistakes before anyone is asked to approve. The lock itself is made of the
+  # environment's own rules: this job cannot replace them.
+  guard:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      # This job names no environment, so a secret it can see was saved for the whole repository.
+      - name: No secret outside the environment
+        env:
+          OUTSIDE: ${{ secrets.IOS_P12_BASE64 != '' || secrets.IOS_P12_PASSWORD != '' || secrets.IOS_PROFILE_BASE64 != '' || secrets.ASC_KEY_ID != '' || secrets.ASC_ISSUER_ID != '' || secrets.ASC_KEY_P8 != '' }}
+        run: |
+          if [ "$OUTSIDE" != "false" ]; then
+            echo "::error::A signing secret is saved for the whole repository, where no approval protects it: move it to the testflight environment"
+            exit 1
+          fi
+
+      # "Protected branches only" lets every branch in when none is protected, hence selected branches.
+      - name: The environment is protected
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! environment="$(gh api "repos/$GITHUB_REPOSITORY/environments/testflight")" ||
+             ! printf '%s' "$environment" | jq -es 'length == 1 and (.[0] |
+               any(.protection_rules[]?; .type == "required_reviewers")
+               and .can_admins_bypass == false
+               and .deployment_branch_policy.custom_branch_policies == true)' > /dev/null; then
+            echo "::error::The testflight environment is missing or not fully protected: it needs a required reviewer, no bypass for administrators and selected branches"
+            exit 1
+          fi
+
+  testflight:
+    needs: guard
+    if: github.ref == 'refs/heads/main'
+    environment: testflight
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      BUNDLE_ID: io.github.gringotheo.neve.test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Latest Xcode, betas left out
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i -e beta -e candidate | sort -V | tail -1)"
+          xcodebuild -version
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Install and sync
+        working-directory: mobile
+        run: |
+          npm ci --ignore-scripts
+          npx cap sync ios
+
+      # Only whether each secret is set reaches this step, not its value.
+      - name: Check the secrets are there
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 != '' }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD != '' }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 != '' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 != '' }}
+        run: |
+          missing=0
+          for name in IOS_P12_BASE64 IOS_P12_PASSWORD IOS_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ "${!name}" != "true" ]; then
+              echo "::error::The secret $name is missing from the testflight environment"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Signing
+        env:
+          P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          # The profile says which team and which app it signs for.
+          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" -o "$RUNNER_TEMP/profile.plist"
+          python3 -I - <<'PY'
+          import datetime, os, plistlib, sys
+
+          BUNDLE = os.environ["BUNDLE_ID"]
+          temp = os.environ["RUNNER_TEMP"]
+
+          def stop(message):
+              print("::error::" + message, flush=True)
+              sys.exit(1)
+
+          try:
+              with open(os.path.join(temp, "profile.plist"), "rb") as f:
+                  profile = plistlib.load(f)
+              team = profile["TeamIdentifier"][0]
+              name = profile["Name"]
+              uuid = profile["UUID"]
+              expires = profile["ExpirationDate"]
+              prefix, app = profile["Entitlements"]["application-identifier"].split(".", 1)
+          except Exception:
+              stop("IOS_PROFILE_BASE64 is not a readable provisioning profile")
+
+          # Hidden from the log before anything else can print them.
+          for value in (team, name, uuid, prefix, profile.get("TeamName")):
+              if value:
+                  print("::add-mask::" + value.replace("%", "%25"), flush=True)
+
+          if app != BUNDLE:
+              stop("The provisioning profile is not for " + BUNDLE)
+          if expires <= datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None):
+              stop("The provisioning profile has expired")
+          if "ProvisionedDevices" in profile or profile.get("ProvisionsAllDevices"):
+              stop("The provisioning profile is not an App Store one")
+
+          with open(os.path.join(temp, "ExportOptions.plist"), "wb") as f:
+              plistlib.dump({
+                  "method": "app-store-connect",
+                  "teamID": team,
+                  "signingStyle": "manual",
+                  "signingCertificate": "Apple Distribution",
+                  "provisioningProfiles": {BUNDLE: name},
+                  "testFlightInternalTestingOnly": True,
+                  "uploadSymbols": True,
+              }, f)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write("TEAM_ID=" + team + "\nPROFILE_NAME=" + name + "\n")
+          PY
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/ci.mobileprovision"
+
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/dist.p12"
+          # Prints the key's attributes, the certificate holder's name among them.
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          # The build log names the signing identity: hide its fingerprint, its full name and the holder's name.
+          identities="$(security find-identity -p codesigning "$KEYCHAIN")"
+          {
+            printf '%s\n' "$identities" | sed -nE 's/^ *[0-9]+\) ([0-9A-F]+) ".*$/\1/p'
+            printf '%s\n' "$identities" | sed -nE 's/^ *[0-9]+\) [0-9A-F]+ "(.*)".*$/\1/p'
+            printf '%s\n' "$identities" | sed -nE 's/^ *[0-9]+\) [0-9A-F]+ "[^:"]+: (.*) \([A-Z0-9]+\)".*$/\1/p'
+          } | sort -u | while IFS= read -r value; do echo "::add-mask::$value"; done
+          if ! printf '%s\n' "$identities" | grep -qE '"Apple Distribution:'; then
+            echo "::error::IOS_P12_BASE64 holds no Apple Distribution certificate with its private key"
+            exit 1
+          fi
+
+      # APP_PROFILE and APP_BUNDLE_ID are read by the app target only: the Swift packages refuse a
+      # provisioning profile, and must keep their own identifiers.
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -project mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            APP_PROFILE="$PROFILE_NAME" \
+            APP_BUNDLE_ID="$BUNDLE_ID" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}
+
+      - name: Export the ipa
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/ipa"
+
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          ok=true
+          xcrun altool --upload-app -t ios -f "$RUNNER_TEMP"/ipa/*.ipa \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log" || ok=false
+          # altool has been known to report a failure and still exit with 0, so its words are read too.
+          if [ "$ok" != true ] ||
+             grep -qE 'UPLOAD FAILED|ERROR ITMS' "$RUNNER_TEMP/upload.log" ||
+             ! grep -qE 'UPLOAD SUCCEEDED|No errors uploading' "$RUNNER_TEMP/upload.log"; then
+            echo "::error::The upload was not confirmed, see the lines above"
+            exit 1
+          fi
+
+      - name: Remove the keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist" \
+            "$RUNNER_TEMP/ExportOptions.plist" "$HOME/Library/MobileDevice/Provisioning Profiles/ci.mobileprovision"
+          rm -rf "$HOME/.appstoreconnect/private_keys"
