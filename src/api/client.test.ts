@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, fetchAllClusters, fetchRoutes, fetchDayEnd, fetchDayStart, fetchLater, fetchPlannedStopTimes, fetchStopTimes, savedAtOf, fetchTimetable, REQUEST_TIMEOUT_MS, TimeoutError } from "./client";
+import { ApiError, fetchAllClusters, fetchRoutes, fetchDayEnd, fetchDayStart, fetchLater, fetchPlannedStopTimes, fetchStopTimes, fetchTimetable, REQUEST_TIMEOUT_MS, TimeoutError } from "./client";
+import { savedAtOf } from "../lib/savedCopy";
 import { apiFetch } from "../test/fixtures";
 import { useConnection } from "../store/connection";
 

@@ -7,6 +7,7 @@ import { addDays, fromWallMs, mergePlatforms, nowWall as nowWallClock, pageBefor
 import { displayCase } from "../lib/displayCase";
 import { DAY_TRIPS, dayPageTime, serviceDayOf, sliceDay, stopTimesFromDay } from "../lib/dayTimetable";
 import { routeIdOfPattern } from "../lib/departures";
+import { markSaved, savedAtOf } from "../lib/savedCopy";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -72,13 +73,6 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
  */
 const ALWAYS_SAVED = /\/lines\/poly\b|nbTrips=500\b/;
 
-const savedAts = new WeakMap<object, number>();
-
-/** When the service worker saved this answer, if it came from its copy (no network then). */
-export function savedAtOf(body: unknown): number | undefined {
-  return typeof body === "object" && body !== null ? savedAts.get(body) : undefined;
-}
-
 async function getJsonOnce<T>(path: string, signal: AbortSignal): Promise<T> {
   let res: Response;
   try {
@@ -98,7 +92,7 @@ async function getJsonOnce<T>(path: string, signal: AbortSignal): Promise<T> {
   const body: unknown = await res.json();
   const error = errorBody(body);
   if (error !== null) throw new ApiError(res.status, path, error);
-  if (savedAt && typeof body === "object" && body !== null) savedAts.set(body, savedAt);
+  if (savedAt && typeof body === "object" && body !== null) markSaved(body, savedAt);
   return body as T;
 }
 

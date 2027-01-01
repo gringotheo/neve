@@ -467,13 +467,16 @@ function addLivePins(map: MlMap, pois: PoisFC | undefined, theme: MapTheme) {
  * a line, the user) is centred right of it.
  */
 function visiblePadding(el: HTMLElement, sheet?: number | null) {
+  // The map runs under the clock and, sideways, the camera cutout: nothing is framed there.
+  const inset = (side: "top" | "right") => parseFloat(getComputedStyle(el).getPropertyValue(`--safe-${side}`)) || 0;
+  const top = inset("top");
   const panel = window.matchMedia?.(DESKTOP_QUERY).matches ? document.querySelector(".desktop-panel") : null;
   if (panel) {
     const left = Math.max(0, Math.round(panel.getBoundingClientRect().right - el.getBoundingClientRect().left));
-    return { top: 0, left, right: 0, bottom: 0 };
+    return { top, left, right: inset("right"), bottom: 0 };
   }
   // Phone: what the settled sheet covers, about the medium height before it has said.
-  return { top: 0, left: 0, right: 0, bottom: sheet ?? Math.round(el.clientHeight * 0.38) };
+  return { top, left: 0, right: 0, bottom: sheet ?? Math.round(el.clientHeight * 0.38) };
 }
 
 /** The dot slides to a new GPS fix in this time; further than `DOT_JUMP_M`, it jumps. */

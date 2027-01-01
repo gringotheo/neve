@@ -6,6 +6,8 @@ import { noteLiveAnswer, noteNoNetwork, useConnection } from "../store/connectio
 import { PmgError } from "../auth/pmg";
 import { fetchRoutes } from "../api/client";
 import { noNetwork, useCheckWhenOffline, useRetryWhenBack } from "./useRetryWhenBack";
+import { savedAtOf } from "../lib/savedCopy";
+import { queryDefaults } from "../lib/queryClient";
 
 describe("retry when the network is back", () => {
   it("retries once any request answers live again", () => {
@@ -125,5 +127,32 @@ describe("checking whether M answers again, while the app says \"Hors ligne\"", 
     fetchMock.mockImplementation(async () => new Response("[]", { status: 200 }));
     act(() => noteLiveAnswer(Date.now()));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("follows the latest answer's origin, even when live and saved copy hold the same data", async () => {
+    const savedAt = String(Date.now() - 60_000);
+    const saved = async () => Response.json([{ id: "SEM:A" }], { headers: { "x-saved-at": savedAt } });
+    const live = async () => Response.json([{ id: "SEM:A" }]);
+    const fetchMock = vi.fn(live);
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: queryDefaults } });
+    const { result } = renderHook(() => useQuery({ queryKey: ["routes"], queryFn: ({ signal }) => fetchRoutes(signal) }), {
+      wrapper: wrapper(client),
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    const first = result.current.data;
+
+    fetchMock.mockImplementation(saved);
+    // The query's own data: what every reader of the mark gets.
+    const ask = async () => (await act(() => result.current.refetch())).data;
+    const copy = await ask();
+    expect(savedAtOf(copy)).toBe(Number(savedAt));
+    // The same saved copy again is the same data: nothing to redraw.
+    expect(await ask()).toBe(copy);
+
+    fetchMock.mockImplementation(live);
+    const again = await ask();
+    expect(savedAtOf(again)).toBeUndefined();
+    expect(again).toEqual(first);
   });
 });

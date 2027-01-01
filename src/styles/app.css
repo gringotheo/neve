@@ -76,8 +76,11 @@
   visibility: hidden;
 }
 
+/* The map alone runs under the clock: every screen and sheet starts below it, so a sheet keeps
+   its heights and other pages keep a plain strip that nothing scrolls into. */
 .phone-stage > .app-main {
   z-index: 1;
+  margin-top: var(--safe-top);
 }
 
 /* Over the map, the screen lets taps and drags through, except on its sheet. */
@@ -136,7 +139,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 25% 24px 0;
+  padding: calc(25% + var(--safe-top)) 24px 0;
   text-align: center;
   color: var(--muted);
 }
@@ -144,7 +147,7 @@
 /* Réglages: a round gear button floating top-left on the map */
 .map-settings {
   position: absolute;
-  top: 12px;
+  top: calc(12px + var(--safe-top));
   left: 12px;
   z-index: 5;
   width: 46px;
@@ -167,7 +170,7 @@
 .map-stage .maplibregl-ctrl-bottom-right {
   right: 66px;
   left: 0;
-  bottom: min(var(--sheet-visible, 0px), calc(100% - 150px));
+  bottom: min(var(--sheet-visible, 0px), calc(100% - 150px - var(--safe-top)));
   transition: bottom var(--dur-normal) var(--ease-out);
 }
 
@@ -215,7 +218,7 @@
 /* The map buttons: one floating block with a divider. */
 .map-buttons {
   position: absolute;
-  top: 12px;
+  top: calc(12px + var(--safe-top));
   right: 12px;
   z-index: 5;
   display: flex;
@@ -231,7 +234,7 @@
    places them in its own corner (.desktop-map .map-zoom). */
 .map-zoom {
   top: auto;
-  bottom: calc(min(var(--sheet-visible, 0px), calc(100% - 150px)) + 12px);
+  bottom: calc(min(var(--sheet-visible, 0px), calc(100% - 150px - var(--safe-top))) + 12px);
   transition:
     bottom var(--dur-normal) var(--ease-out),
     opacity var(--dur-quick) var(--ease-out);
@@ -593,7 +596,7 @@ a.stop-row:active::before,
   left: 0;
   right: 0;
   bottom: 0;
-  max-height: 92%;
+  max-height: min(92%, calc(100% - var(--safe-top) - 12px));
   display: flex;
   flex-direction: column;
   padding: 0 16px calc(24px + env(safe-area-inset-bottom));
@@ -683,14 +686,16 @@ a.stop-row:active::before,
   }
 }
 
+/* Centred between left and right, without a transform: the entry animation owns it. */
 .map-status {
   position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: calc(12px + var(--safe-top));
+  left: 0;
+  right: 0;
+  width: fit-content;
   z-index: 4;
-  max-width: calc(100% - 140px);
-  margin: 0;
+  max-width: min(50%, calc(100% - 140px));
+  margin: 0 auto;
   padding: 8px 14px;
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -707,7 +712,7 @@ a.stop-row:active::before,
 /* No network: between ⚙ and the map buttons, like the status message (which drops under it). */
 .offline-pill {
   position: absolute;
-  top: 12px;
+  top: calc(12px + var(--safe-top));
   left: 70px;
   right: 70px;
   z-index: 4;
@@ -740,7 +745,7 @@ a.stop-row:active::before,
 }
 
 .offline-pill ~ .map-status {
-  top: 66px;
+  top: calc(66px + var(--safe-top));
 }
 
 /* MapLibre's attribution, in the app's colours */
@@ -1573,19 +1578,9 @@ mark.match {
 }
 
 /* ---------- Motion B: toast drop-in ---------- */
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(-12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
 .map-status:not([hidden]) {
-  animation: toast-in var(--dur-normal) var(--ease-spring) backwards;
+  --toast-drop: -12px;
+  animation: toast-in-place var(--dur-normal) var(--ease-spring) backwards;
 }
 
 /* ---------- Stop screen V6 plain (§1i) ---------- */
@@ -2063,6 +2058,9 @@ div.info-card {
     --panel-w: min(400px, 52vw);
     /* Height of the map credits ⓘ (24 px) + 8 px between it and the panel. */
     --credits-room: 32px;
+    /* The map part left between the panel and the side buttons (46 px), 8 px clear of both. */
+    --map-part-left: calc(var(--safe-left) + 16px + var(--panel-w) + 8px);
+    --map-part-right: calc(var(--safe-right) + 16px + 46px + 8px);
     background: var(--map-land);
   }
 
@@ -2075,8 +2073,8 @@ div.info-card {
   /* Réglages above layers + locate at the top right. */
   .desktop-map .map-side {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: calc(16px + var(--safe-top));
+    right: calc(16px + var(--safe-right));
     z-index: 5;
     display: flex;
     flex-direction: column;
@@ -2092,14 +2090,15 @@ div.info-card {
   /* + / − alone in the bottom right corner. */
   .desktop-map .map-zoom {
     top: auto;
-    right: 16px;
+    right: calc(16px + var(--safe-right));
     bottom: 16px;
   }
 
   /* Map credits ⓘ: the window's bottom left corner, under the panel, which stops above it
      (was just right of the panel). Unfolds to the right (phone rules). */
   .desktop-map .maplibregl-ctrl-bottom-right {
-    left: 16px;
+    right: calc(66px + var(--safe-right));
+    left: calc(16px + var(--safe-left));
     bottom: 0;
   }
 
@@ -2107,33 +2106,29 @@ div.info-card {
     margin: 0 0 16px;
   }
 
-  /* Centred over the visible map, right of the panel. */
+  /* Both centred between the panel and the side buttons, as wide as their words. */
+  .desktop-map .offline-pill,
   .desktop-map .map-status {
-    top: 16px;
-    left: calc(50% + var(--panel-w) / 2 + 16px);
-    max-width: calc(100% - var(--panel-w) - 192px);
-  }
-
-  /* Centred on the map part, at its own width (the side buttons are at the right). */
-  .desktop-map .offline-pill {
-    top: 16px;
-    right: auto;
-    left: calc(50% + var(--panel-w) / 2 + 16px);
-    transform: translateX(-50%);
+    top: calc(16px + var(--safe-top));
+    left: var(--map-part-left);
+    right: var(--map-part-right);
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto;
   }
 
   .desktop-map .offline-pill ~ .map-status {
-    top: 72px;
+    top: calc(72px + var(--safe-top));
   }
 
   .desktop-panel {
     position: absolute;
-    top: 16px;
-    left: 16px;
+    top: calc(16px + var(--safe-top));
+    left: calc(16px + var(--safe-left));
     z-index: 10;
     width: var(--panel-w);
     /* Room under it for the map credits ⓘ (D1): 16 px edge + the ⓘ + 8 px. */
-    max-height: calc(100% - 32px - var(--credits-room));
+    max-height: calc(100% - 32px - var(--credits-room) - var(--safe-top));
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -2190,12 +2185,12 @@ div.info-card {
   }
 
   .modal-panel {
-    top: 16px;
-    right: 76px;
+    top: calc(16px + var(--safe-top));
+    right: calc(76px + var(--safe-right));
     bottom: auto;
     left: auto;
     width: 360px;
-    max-height: calc(100% - 32px);
+    max-height: calc(100% - 32px - var(--safe-top));
     padding: 14px 14px 16px;
     border-radius: var(--radius-sheet);
     box-shadow: var(--shadow-panel);
@@ -2422,7 +2417,7 @@ div.info-card {
 @keyframes toast-in-place {
   from {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: translateY(var(--toast-drop, -8px));
   }
 }
 

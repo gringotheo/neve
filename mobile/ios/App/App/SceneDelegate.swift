@@ -1,4 +1,5 @@
 import UIKit
+import WebKit
 import Capacitor
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
@@ -8,7 +9,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let windowScene = scene as? UIWindowScene else { return }
 
         window = UIWindow(windowScene: windowScene)
-        window?.rootViewController = BelowStatusBarViewController()
+        window?.rootViewController = AppViewController()
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
@@ -23,12 +24,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// The site leaves room for the home bar only, so the web view keeps clear of the status bar and,
-// sideways, of the camera cutout. The bottom stays full screen: the site handles it.
-class BelowStatusBarViewController: UIViewController {
+// Our site keeps its own text and buttons clear of the clock and the camera cutout, so its map can
+// run under them: the web view is edge to edge. Other pages shown here (M's sign-in, the local
+// error page) don't, so the web view stays below the status bar and inside the cutouts for them.
+// The bottom is full screen in both cases.
+class AppViewController: UIViewController {
     private let bridge = CAPBridgeViewController()
+    private var edgeToEdge = false
+    private var insetConstraints: [NSLayoutConstraint] = []
+    private var edgeConstraints: [NSLayoutConstraint] = []
+    private var urlObservation: NSKeyValueObservation?
 
-    override var childForStatusBarStyle: UIViewController? { bridge }
+    // Our site picks the clock's colour (its theme may differ from the phone's); elsewhere the
+    // strip behind the clock follows the phone, and so does the clock.
+    override var childForStatusBarStyle: UIViewController? { edgeToEdge ? bridge : nil }
     override var childForStatusBarHidden: UIViewController? { bridge }
 
     override func viewDidLoad() {
@@ -42,12 +51,29 @@ class BelowStatusBarViewController: UIViewController {
         addChild(bridge)
         view.addSubview(bridge.view)
         bridge.view.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
+        insetConstraints = [
             bridge.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            bridge.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             bridge.view.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             bridge.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor)
-        ])
+        ]
+        edgeConstraints = [
+            bridge.view.topAnchor.constraint(equalTo: view.topAnchor),
+            bridge.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bridge.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ]
+        bridge.view.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+        NSLayoutConstraint.activate(insetConstraints)
         bridge.didMove(toParent: self)
+        urlObservation = bridge.webView?.observe(\.url, options: [.initial, .new]) { [weak self] webView, _ in
+            self?.setEdgeToEdge(webView.url?.host == "gringotheo.github.io")
+        }
+    }
+
+    private func setEdgeToEdge(_ on: Bool) {
+        guard on != edgeToEdge else { return }
+        edgeToEdge = on
+        NSLayoutConstraint.deactivate(on ? insetConstraints : edgeConstraints)
+        NSLayoutConstraint.activate(on ? edgeConstraints : insetConstraints)
+        setNeedsStatusBarAppearanceUpdate()
     }
 }

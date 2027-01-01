@@ -4,10 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "../test/axe";
+import { queryDefaults } from "../lib/queryClient";
 import { saveTickets } from "../lib/savedTickets";
 import { forgetTokens } from "../auth/keycloak";
 import { airwebFetch } from "../auth/pmg";
-import { noteNoNetwork } from "../store/connection";
+import { noteLiveAnswer, noteNoNetwork } from "../store/connection";
 import { AppRoutes } from "../App";
 import {
   AIRWEB_CARNET,
@@ -20,7 +21,7 @@ import {
 } from "../test/fixtures";
 
 function renderApp(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { ...queryDefaults, retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -225,6 +226,23 @@ describe("Titres without network", () => {
     await act(() => airwebFetch("/shop/customer/wallet/tickets"));
     expect(account).not.toHaveAttribute("data-offline");
     expect(within(account as HTMLElement).getAllByRole("link")).toHaveLength(6);
+  });
+
+  it("drops \"Hors ligne\" when the network is back and the live list is the same as the kept one", async () => {
+    vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
+    signedInWith([]);
+    saveTickets([AIRWEB_PASS], Date.parse("2026-11-19T09:30:00Z"));
+    const live = JSON.parse(localStorage.getItem("m_alt_tickets")!).tickets;
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+    renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    expect(screen.getByText("Hors ligne")).toBeInTheDocument();
+
+    signedInWith(live);
+    act(() => noteLiveAnswer());
+    await vi.waitFor(() => expect(screen.queryByText("Hors ligne")).toBeNull());
+    const account = screen.getByRole("heading", { name: "Mon compte" }).closest("section")!;
+    expect(account).not.toHaveAttribute("data-offline");
   });
 
   it("forgets the kept tickets with the session", () => {

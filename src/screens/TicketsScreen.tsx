@@ -5,7 +5,8 @@ import { SkeletonTicket } from "../components/Skeleton";
 import { AccountRows, EditOnM, SignInScreen } from "./AccountScreens";
 import { usePageSetup } from "../hooks/usePageSetup";
 import { useSession } from "../hooks/useSession";
-import { ticketsSavedAt, useTickets } from "../hooks/useTickets";
+import { useTickets } from "../hooks/useTickets";
+import { savedAtOf } from "../lib/savedCopy";
 import { useConnection } from "../store/connection";
 import { useNowSeconds } from "../hooks/useDepartures";
 import { AuthError, handleCallback, login, logout } from "../auth/keycloak";
@@ -61,7 +62,7 @@ function TicketList() {
           <h2 id="tickets-title" className="section-title">
             {t("tickets.title")}
           </h2>
-          {(offline || ticketsSavedAt(query.data) !== undefined) && <OfflineNote />}
+          {(offline || savedAtOf(query.data) !== undefined) && <OfflineNote />}
         </div>
         {list === undefined ? (
           <TicketsLoadState error={query.isError} retry={() => void query.refetch()} />

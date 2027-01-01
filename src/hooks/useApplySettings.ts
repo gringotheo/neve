@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { setClockStyle } from "../lib/clockStyle";
 import { useSettings } from "../store/settings";
 
 // Névé `--bg` of each theme (the dark one was the pre-Névé #17212a).
@@ -24,6 +25,7 @@ export function useApplySettings(): void {
         document.head.appendChild(meta);
       }
       meta.content = dark ? THEME_COLOR.dark : THEME_COLOR.light;
+      setClockStyle(dark);
     };
     update();
     media?.addEventListener?.("change", update);

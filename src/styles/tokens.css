@@ -52,6 +52,12 @@
   --ease-spring: cubic-bezier(0.2, 1.4, 0.3, 1); /* a little overshoot */
   --ease-in: cubic-bezier(0.5, 0, 0.9, 0.5); /* leaving: speeds up as it goes */
   --tabbar-h: 68px;
+  /* What the phone keeps for itself: clock, camera cutout, home bar. 0 in a normal browser.
+     The map runs under them; everything to read or tap stays clear. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
