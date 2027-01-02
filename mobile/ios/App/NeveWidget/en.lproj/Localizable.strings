@@ -1,0 +1,11 @@
+"widget.title" = "Next departures";
+"widget.description" = "The next departures at a favourite stop.";
+"widget.stop" = "Stop";
+"widget.line" = "Line";
+"widget.allLines" = "All";
+"widget.direction" = "Direction";
+"widget.bothDirections" = "Both directions";
+"widget.show" = "Show";
+"widget.show.clock" = "Time";
+"widget.show.minutes" = "Minutes";
+"refresh" = "Refresh";

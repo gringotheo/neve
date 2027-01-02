@@ -1,0 +1,15 @@
+"now" = "Arriving";
+"min" = "min";
+"realtime" = "live";
+"then" = "then %@";
+"crowd" = "crowding %@";
+"crowd.1" = "Quiet";
+"crowd.2" = "Busy";
+"crowd.3" = "Very busy";
+"line" = "Line %@";
+"disruption" = "Disruption";
+"old" = "Times from %@";
+"noFavorite" = "Add a favourite stop in Névé.";
+"empty" = "No departures planned.";
+"unavailable" = "Times unavailable.";
+"refresh" = "Refresh";

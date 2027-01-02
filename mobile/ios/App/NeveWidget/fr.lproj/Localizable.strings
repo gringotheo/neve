@@ -1,0 +1,11 @@
+"widget.title" = "Prochains départs";
+"widget.description" = "Les prochains départs d’un arrêt favori.";
+"widget.stop" = "Arrêt";
+"widget.line" = "Ligne";
+"widget.allLines" = "Toutes";
+"widget.direction" = "Sens";
+"widget.bothDirections" = "Les deux sens";
+"widget.show" = "Afficher";
+"widget.show.clock" = "Heure";
+"widget.show.minutes" = "Minutes";
+"refresh" = "Actualiser";

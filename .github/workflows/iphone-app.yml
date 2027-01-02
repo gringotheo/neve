@@ -21,6 +21,19 @@ jobs:
           sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i -e beta -e candidate | sort -V | tail -1)"
           xcodebuild -version
 
+      # The widget's logic and views. The pictures of every view are there to be looked at.
+      - name: Test the widget
+        working-directory: mobile/ios/App/NeveWidgetKit
+        run: WIDGET_SHOTS="$RUNNER_TEMP/widget-pictures" swift test
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widget-pictures
+          path: ${{ runner.temp }}/widget-pictures
+          if-no-files-found: ignore
+          retention-days: 7
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -57,6 +70,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/ipa/Neve.ipa" -d "$RUNNER_TEMP/check"
           test -f "$RUNNER_TEMP/check/Payload/App.app/Info.plist"
           lipo "$RUNNER_TEMP/check/Payload/App.app/App" -verify_arch arm64
+          test -f "$RUNNER_TEMP/check/Payload/App.app/PlugIns/NeveWidget.appex/Info.plist"
+          lipo "$RUNNER_TEMP/check/Payload/App.app/PlugIns/NeveWidget.appex/NeveWidget" -verify_arch arm64
 
       - uses: actions/upload-artifact@v4
         with:

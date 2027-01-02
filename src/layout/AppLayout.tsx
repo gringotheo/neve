@@ -7,6 +7,7 @@ import { useApplySettings } from "../hooks/useApplySettings";
 import { useIsDesktop } from "../hooks/useIsDesktop";
 import { useForgetAccount } from "../hooks/useSession";
 import { useCheckWhenOffline } from "../hooks/useRetryWhenBack";
+import { useWidgetBridge } from "../hooks/useWidgetBridge";
 import { MapStage } from "../screens/MapScreen";
 import { isMapPath } from "../lib/mapPaths";
 
@@ -21,6 +22,7 @@ export function AppLayout() {
   const previous = useRef<string | null>(null);
   const desktop = useIsDesktop();
   useApplySettings();
+  useWidgetBridge();
   useCheckWhenOffline();
   useForgetAccount();
   const onMap = isMapPath(pathname);

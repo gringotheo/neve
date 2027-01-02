@@ -1,0 +1,15 @@
+"now" = "À l'approche";
+"min" = "min";
+"realtime" = "temps réel";
+"then" = "puis %@";
+"crowd" = "affluence %@";
+"crowd.1" = "Faible";
+"crowd.2" = "Modérée";
+"crowd.3" = "Forte";
+"line" = "Ligne %@";
+"disruption" = "Perturbation";
+"old" = "Horaires de %@";
+"noFavorite" = "Ajoutez un arrêt en favori dans Névé.";
+"empty" = "Aucun départ prévu.";
+"unavailable" = "Horaires indisponibles.";
+"refresh" = "Actualiser";

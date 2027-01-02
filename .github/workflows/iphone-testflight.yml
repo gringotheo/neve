@@ -6,7 +6,9 @@
 # frees an ID once a build was uploaded under it) and the secrets of the "testflight" environment:
 #   IOS_P12_BASE64, IOS_P12_PASSWORD   Apple Distribution certificate and its key
 #   IOS_PROFILE_BASE64                 App Store provisioning profile of the app
+#   IOS_WIDGET_PROFILE_BASE64          App Store provisioning profile of its widget (BUNDLE_ID.widget)
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect API key used to upload
+# Both App IDs need the App Group "group.BUNDLE_ID", turned on before their profiles are made.
 # The environment must require a reviewer and allow the main branch only.
 name: iPhone app to TestFlight
 
@@ -33,7 +35,7 @@ jobs:
       # This job names no environment, so a secret it can see was saved for the whole repository.
       - name: No secret outside the environment
         env:
-          OUTSIDE: ${{ secrets.IOS_P12_BASE64 != '' || secrets.IOS_P12_PASSWORD != '' || secrets.IOS_PROFILE_BASE64 != '' || secrets.ASC_KEY_ID != '' || secrets.ASC_ISSUER_ID != '' || secrets.ASC_KEY_P8 != '' }}
+          OUTSIDE: ${{ secrets.IOS_P12_BASE64 != '' || secrets.IOS_P12_PASSWORD != '' || secrets.IOS_PROFILE_BASE64 != '' || secrets.IOS_WIDGET_PROFILE_BASE64 != '' || secrets.ASC_KEY_ID != '' || secrets.ASC_ISSUER_ID != '' || secrets.ASC_KEY_P8 != '' }}
         run: |
           if [ "$OUTSIDE" != "false" ]; then
             echo "::error::A signing secret is saved for the whole repository, where no approval protects it: move it to the testflight environment"
@@ -88,12 +90,13 @@ jobs:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 != '' }}
           IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD != '' }}
           IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 != '' }}
+          IOS_WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 != '' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID != '' }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID != '' }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 != '' }}
         run: |
           missing=0
-          for name in IOS_P12_BASE64 IOS_P12_PASSWORD IOS_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+          for name in IOS_P12_BASE64 IOS_P12_PASSWORD IOS_PROFILE_BASE64 IOS_WIDGET_PROFILE_BASE64 ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
             if [ "${!name}" != "true" ]; then
               echo "::error::The secret $name is missing from the testflight environment"
               missing=1
@@ -106,61 +109,85 @@ jobs:
           P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
           PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.IOS_WIDGET_PROFILE_BASE64 }}
         run: |
           set -euo pipefail
           umask 077
 
-          # The profile says which team and which app it signs for.
+          # Each profile says which team and which app it signs for.
           printf '%s' "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/profile.mobileprovision"
           security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" -o "$RUNNER_TEMP/profile.plist"
+          printf '%s' "$WIDGET_PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/widget.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/widget.mobileprovision" -o "$RUNNER_TEMP/widget.plist"
           python3 -I - <<'PY'
           import datetime, os, plistlib, sys
 
           BUNDLE = os.environ["BUNDLE_ID"]
+          GROUP = "group." + BUNDLE
           temp = os.environ["RUNNER_TEMP"]
 
           def stop(message):
               print("::error::" + message, flush=True)
               sys.exit(1)
 
-          try:
-              with open(os.path.join(temp, "profile.plist"), "rb") as f:
-                  profile = plistlib.load(f)
-              team = profile["TeamIdentifier"][0]
-              name = profile["Name"]
-              uuid = profile["UUID"]
-              expires = profile["ExpirationDate"]
-              prefix, app = profile["Entitlements"]["application-identifier"].split(".", 1)
-          except Exception:
-              stop("IOS_PROFILE_BASE64 is not a readable provisioning profile")
+          def read(secret, file):
+              try:
+                  with open(os.path.join(temp, file), "rb") as f:
+                      profile = plistlib.load(f)
+                  found = {
+                      "team": profile["TeamIdentifier"][0],
+                      "name": profile["Name"],
+                      "uuid": profile["UUID"],
+                      "expires": profile["ExpirationDate"],
+                      "groups": profile["Entitlements"].get("com.apple.security.application-groups", []),
+                      "store": "ProvisionedDevices" not in profile and not profile.get("ProvisionsAllDevices"),
+                  }
+                  found["prefix"], found["app"] = profile["Entitlements"]["application-identifier"].split(".", 1)
+              except Exception:
+                  stop(secret + " is not a readable provisioning profile")
+              # Hidden from the log before anything else can print them.
+              for value in (found["team"], found["name"], found["uuid"], found["prefix"], profile.get("TeamName")):
+                  if value:
+                      print("::add-mask::" + value.replace("%", "%25"), flush=True)
+              return found
 
-          # Hidden from the log before anything else can print them.
-          for value in (team, name, uuid, prefix, profile.get("TeamName")):
-              if value:
-                  print("::add-mask::" + value.replace("%", "%25"), flush=True)
+          wanted = (
+              ("IOS_PROFILE_BASE64", "profile.plist", BUNDLE),
+              ("IOS_WIDGET_PROFILE_BASE64", "widget.plist", BUNDLE + ".widget"),
+          )
+          profiles = [read(secret, file) for secret, file, _ in wanted]
 
-          if app != BUNDLE:
-              stop("The provisioning profile is not for " + BUNDLE)
-          if expires <= datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None):
-              stop("The provisioning profile has expired")
-          if "ProvisionedDevices" in profile or profile.get("ProvisionsAllDevices"):
-              stop("The provisioning profile is not an App Store one")
+          for (secret, _, app), profile in zip(wanted, profiles):
+              which = "The provisioning profile in " + secret
+              if profile["app"] != app:
+                  stop(which + " is not for " + app)
+              if profile["expires"] <= datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None):
+                  stop(which + " has expired")
+              if not profile["store"]:
+                  stop(which + " is not an App Store one")
+              if GROUP not in profile["groups"]:
+                  stop(which + " does not hold the App Group " + GROUP)
+
+          app, widget = profiles
+          if app["team"] != widget["team"]:
+              stop("IOS_WIDGET_PROFILE_BASE64 is from another team than IOS_PROFILE_BASE64")
 
           with open(os.path.join(temp, "ExportOptions.plist"), "wb") as f:
               plistlib.dump({
                   "method": "app-store-connect",
-                  "teamID": team,
+                  "teamID": app["team"],
                   "signingStyle": "manual",
                   "signingCertificate": "Apple Distribution",
-                  "provisioningProfiles": {BUNDLE: name},
+                  "provisioningProfiles": {BUNDLE: app["name"], BUNDLE + ".widget": widget["name"]},
                   "testFlightInternalTestingOnly": True,
                   "uploadSymbols": True,
               }, f)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
-              f.write("TEAM_ID=" + team + "\nPROFILE_NAME=" + name + "\n")
+              f.write("TEAM_ID=" + app["team"] + "\nPROFILE_NAME=" + app["name"] + "\nWIDGET_PROFILE_NAME=" + widget["name"] + "\n")
           PY
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           cp "$RUNNER_TEMP/profile.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/ci.mobileprovision"
+          cp "$RUNNER_TEMP/widget.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/ci-widget.mobileprovision"
 
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD="$(uuidgen)"
@@ -186,8 +213,8 @@ jobs:
             exit 1
           fi
 
-      # APP_PROFILE and APP_BUNDLE_ID are read by the app target only: the Swift packages refuse a
-      # provisioning profile, and must keep their own identifiers.
+      # APP_PROFILE, WIDGET_PROFILE and APP_BUNDLE_ID are read by the app and widget targets only:
+      # the Swift packages refuse a provisioning profile, and must keep their own identifiers.
       - name: Archive
         run: |
           xcodebuild archive \
@@ -200,6 +227,7 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM="$TEAM_ID" \
             APP_PROFILE="$PROFILE_NAME" \
+            WIDGET_PROFILE="$WIDGET_PROFILE_NAME" \
             APP_BUNDLE_ID="$BUNDLE_ID" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }}
 
@@ -236,5 +264,7 @@ jobs:
         run: |
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
           rm -f "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/profile.plist" \
-            "$RUNNER_TEMP/ExportOptions.plist" "$HOME/Library/MobileDevice/Provisioning Profiles/ci.mobileprovision"
+            "$RUNNER_TEMP/ExportOptions.plist" "$HOME/Library/MobileDevice/Provisioning Profiles/ci.mobileprovision" \
+            "$RUNNER_TEMP/widget.mobileprovision" "$RUNNER_TEMP/widget.plist" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles/ci-widget.mobileprovision"
           rm -rf "$HOME/.appstoreconnect/private_keys"

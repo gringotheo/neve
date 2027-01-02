@@ -11,17 +11,18 @@ import { shapeRulesFromConfig } from "../lib/lineGroups";
 // the first visit (the service worker also keeps a copy for offline use).
 const DAY = 24 * 60 * 60 * 1000;
 
-export function useRoutes() {
-  return useQuery({ queryKey: ["routes"], queryFn: ({ signal }) => fetchRoutes(signal), staleTime: DAY, gcTime: DAY });
+export function useRoutes(enabled = true) {
+  return useQuery({ queryKey: ["routes"], queryFn: ({ signal }) => fetchRoutes(signal), staleTime: DAY, gcTime: DAY, enabled });
 }
 
-export function useShapeRules() {
+export function useShapeRules(enabled = true) {
   return useQuery({
     queryKey: ["routeTypes"],
     queryFn: ({ signal }) => fetchRouteTypes(signal),
     staleTime: DAY,
     gcTime: DAY,
     select: shapeRulesFromConfig,
+    enabled,
   });
 }
 
@@ -51,8 +52,9 @@ export function useNetworkLines() {
   return { data, isError: routes.isError || shapes.isError, isLoading: routes.isLoading || shapes.isLoading };
 }
 
-export function useStops() {
+export function useStops(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ["clusters"],
     queryFn: ({ signal }) => fetchAllClusters(signal),
     staleTime: DAY,

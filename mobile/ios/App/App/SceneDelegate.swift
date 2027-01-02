@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import Capacitor
+import NeveWidgetKit
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -12,10 +13,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = AppViewController()
         window?.makeKeyAndVisible()
 
+        // A tap on the widget that started the app.
+        connectionOptions.urlContexts.forEach { WidgetLink.open($0.url) }
+
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        URLContexts.forEach { WidgetLink.open($0.url) }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 
@@ -29,7 +34,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 // error page) don't, so the web view stays below the status bar and inside the cutouts for them.
 // The bottom is full screen in both cases.
 class AppViewController: UIViewController {
-    private let bridge = CAPBridgeViewController()
+    private let bridge = NeveBridgeViewController()
     private var edgeToEdge = false
     private var insetConstraints: [NSLayoutConstraint] = []
     private var edgeConstraints: [NSLayoutConstraint] = []
@@ -93,6 +98,13 @@ class AppViewController: UIViewController {
         NSLayoutConstraint.deactivate(on ? insetConstraints : edgeConstraints)
         NSLayoutConstraint.activate(on ? edgeConstraints : insetConstraints)
         setNeedsStatusBarAppearanceUpdate()
+    }
+}
+
+// Capacitor's controller, with the widget's plugin added.
+final class NeveBridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(NeveWidgetPlugin())
     }
 }
 

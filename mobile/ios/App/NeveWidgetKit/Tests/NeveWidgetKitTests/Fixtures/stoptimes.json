@@ -1,0 +1,308 @@
+[
+ {
+  "pattern": {
+   "id": "SEM:C1:0:-785657397",
+   "desc": "Cité Jean Macé",
+   "dir": 1,
+   "shortDesc": "CITE JEAN MACE",
+   "lastStop": "SEM:0948",
+   "lastStopName": "Grenoble, Cité Jean Macé"
+  },
+  "times": [
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 49932,
+    "scheduledDeparture": 49932,
+    "realtimeArrival": 50005,
+    "realtimeDeparture": 50005,
+    "arrivalDelay": 73,
+    "departureDelay": 73,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32140752",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50592,
+    "scheduledDeparture": 50592,
+    "realtimeArrival": 50642,
+    "realtimeDeparture": 50642,
+    "arrivalDelay": 50,
+    "departureDelay": 50,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32140753",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51192,
+    "scheduledDeparture": 51192,
+    "realtimeArrival": 51202,
+    "realtimeDeparture": 51202,
+    "arrivalDelay": 10,
+    "departureDelay": 10,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32140754",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   }
+  ]
+ },
+ {
+  "pattern": {
+   "id": "SEM:C8:0:7786991",
+   "desc": "Victor Hugo – Belgrade",
+   "dir": 1,
+   "shortDesc": "VICTOR HUGO BEL",
+   "lastStop": "SEM:2301",
+   "lastStopName": "Grenoble, Victor Hugo – Belgrade"
+  },
+  "times": [
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50280,
+    "scheduledDeparture": 50280,
+    "realtimeArrival": 50081,
+    "realtimeDeparture": 50081,
+    "arrivalDelay": -199,
+    "departureDelay": -199,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32456079",
+    "pickupType": "0"
+   },
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51720,
+    "scheduledDeparture": 51720,
+    "realtimeArrival": 51720,
+    "realtimeDeparture": 51720,
+    "arrivalDelay": 0,
+    "departureDelay": 0,
+    "timepoint": true,
+    "realtime": false,
+    "realtimeState": "SCHEDULED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32456080",
+    "pickupType": "0"
+   },
+   {
+    "stopId": "SEM:4962",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 52440,
+    "scheduledDeparture": 52440,
+    "realtimeArrival": 52451,
+    "realtimeDeparture": 52451,
+    "arrivalDelay": 11,
+    "departureDelay": 11,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32456136",
+    "pickupType": "0"
+   }
+  ]
+ },
+ {
+  "pattern": {
+   "id": "SEM:B:0:1766094611",
+   "desc": "Oxford",
+   "dir": 1,
+   "shortDesc": "GRENOBLE OXFORD",
+   "lastStop": "SEM:4021",
+   "lastStopName": "Grenoble, Oxford"
+  },
+  "times": [
+   {
+    "stopId": "SEM:2213",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50280,
+    "scheduledDeparture": 50280,
+    "realtimeArrival": 50255,
+    "realtimeDeparture": 50255,
+    "arrivalDelay": -25,
+    "departureDelay": -25,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161852",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:2213",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51000,
+    "scheduledDeparture": 51000,
+    "realtimeArrival": 51001,
+    "realtimeDeparture": 51001,
+    "arrivalDelay": 1,
+    "departureDelay": 1,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161857",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:2213",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51420,
+    "scheduledDeparture": 51420,
+    "realtimeArrival": 51416,
+    "realtimeDeparture": 51416,
+    "arrivalDelay": -4,
+    "departureDelay": -4,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161845",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   }
+  ]
+ },
+ {
+  "pattern": {
+   "id": "SEM:A:1:972246520",
+   "desc": "L'Étoile",
+   "dir": 2,
+   "shortDesc": "PONT-DE-CLAIX L",
+   "lastStop": "SEM:3393",
+   "lastStopName": "Le Pont-de-Claix, L'Étoile"
+  },
+  "times": [
+   {
+    "stopId": "SEM:2217",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50340,
+    "scheduledDeparture": 50340,
+    "realtimeArrival": 50345,
+    "realtimeDeparture": 50345,
+    "arrivalDelay": 5,
+    "departureDelay": 5,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32137514",
+    "pickupType": "0",
+    "occupancy": "Modérée",
+    "occupancyId": 2
+   },
+   {
+    "stopId": "SEM:2217",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50700,
+    "scheduledDeparture": 50700,
+    "realtimeArrival": 50668,
+    "realtimeDeparture": 50668,
+    "arrivalDelay": -32,
+    "departureDelay": -32,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32137491",
+    "pickupType": "0",
+    "occupancy": "Modérée",
+    "occupancyId": 2
+   }
+  ]
+ },
+ {
+  "pattern": {
+   "id": "SEM:B:1:234041489",
+   "desc": "Plaine des Sports",
+   "dir": 2,
+   "shortDesc": "GIERES PL. DES ",
+   "lastStop": "SEM:3059",
+   "lastStopName": "Gières, Plaine des Sports"
+  },
+  "times": [
+   {
+    "stopId": "SEM:2217",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 50520,
+    "scheduledDeparture": 50520,
+    "realtimeArrival": 50526,
+    "realtimeDeparture": 50526,
+    "arrivalDelay": 6,
+    "departureDelay": 6,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161856",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:2217",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51240,
+    "scheduledDeparture": 51240,
+    "realtimeArrival": 51233,
+    "realtimeDeparture": 51233,
+    "arrivalDelay": -7,
+    "departureDelay": -7,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161846",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   },
+   {
+    "stopId": "SEM:2217",
+    "stopName": "Grenoble, Victor Hugo",
+    "scheduledArrival": 51660,
+    "scheduledDeparture": 51660,
+    "realtimeArrival": 51661,
+    "realtimeDeparture": 51661,
+    "arrivalDelay": 1,
+    "departureDelay": 1,
+    "timepoint": true,
+    "realtime": true,
+    "realtimeState": "UPDATED",
+    "serviceDay": 1798844400,
+    "tripId": "SEM:32161849",
+    "pickupType": "0",
+    "occupancy": "Faible",
+    "occupancyId": 1
+   }
+  ]
+ }
+]
