@@ -1,7 +1,8 @@
 // Shared by the specs (screens.ts, families.ts, press-own.spec.ts) and by e2e/tools/probe.setup.mjs:
 // data every browser check needs, set up from the real-response fixtures in src/test. One place,
 // so a screen test, a press test and a manual probe all see the same page.
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 import { AIRWEB_PASS, AIR_GRENOBLE, PLAN, apiFetch, stopTimes } from "../src/test/fixtures";
 import { mockAccount } from "./mockAccount";
 
@@ -78,4 +79,47 @@ export async function findTrips(page: Page) {
   await to.fill("bibliotheque universitaire droit");
   await page.getByRole("button", { name: /Universitaire Droit et Lettres/ }).click({ timeout: 15_000 });
   await page.locator(".trip-card").first().waitFor({ timeout: 20_000 });
+}
+
+const basemapFile = (name: string) => fileURLToPath(new URL(`./fixtures/basemap/${name}`, import.meta.url));
+
+/** One see-through pixel, for the large icons no test looks at. */
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=", "base64");
+
+/**
+ * The base map from saved files (`e2e/fixtures/basemap`): its server blocks a machine that asks
+ * as often as the tests do. Tiles are empty. An unknown request is aborted, so that it shows.
+ */
+export async function mockBasemap(context: BrowserContext) {
+  await context.route("https://tiles.openfreemap.org/**", (route) => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname);
+    const headers = { "access-control-allow-origin": "*" };
+    const json = "application/json";
+    const pbf = "application/x-protobuf";
+    const file = (name: string, contentType: string) => route.fulfill({ path: basemapFile(name), contentType, headers });
+
+    if (path === "/styles/positron") return file("positron.json", json);
+    if (path === "/planet") {
+      const tiles = ["https://tiles.openfreemap.org/planet/saved/{z}/{x}/{y}.pbf"];
+      // No `vector_layers`: an empty list made MapLibre log an error for every layer of the style.
+      // The map credits come from here.
+      const attribution =
+        '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+      return route.fulfill({ json: { tilejson: "3.0.0", tiles, minzoom: 0, maxzoom: 14, attribution }, headers });
+    }
+    if (/^\/(planet|natural_earth)\/.+\.(pbf|png)$/.test(path)) return route.fulfill({ status: 204, headers });
+    const sprite = /^\/sprites\/ofm_[^/]+\/ofm(@2x)?\.(json|png)$/.exec(path);
+    if (sprite) {
+      const [, large, kind] = sprite;
+      if (!large) return file(`ofm.${kind}`, kind === "json" ? json : "image/png");
+      return kind === "json" ? route.fulfill({ json: {}, headers }) : route.fulfill({ body: PIXEL, contentType: "image/png", headers });
+    }
+    const font = /^\/fonts\/Noto Sans (\w+)\/(\d+-\d+)\.pbf$/.exec(path);
+    if (font) {
+      const [, weight, range] = font;
+      if (range === "0-255" && (weight === "Regular" || weight === "Bold")) return file(`${weight}-0-255.pbf`, pbf);
+      return route.fulfill({ body: "", contentType: pbf, headers }); // no letters, not an error
+    }
+    return route.abort();
+  });
 }

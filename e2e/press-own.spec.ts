@@ -5,7 +5,8 @@
 //    reloads the page before it presses, so the state would be lost;
 //  - pressing a home card during its first-show cascade must not restart it: needs a press and
 //    a release, and frame sampling after it, which the engine (press held, then leave) doesn't do.
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import { findTrips, mockTrips, seedFavourites } from "./mocks";
 
 /** Press, read, leave before releasing (no click, no navigation). */

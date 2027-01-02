@@ -2,7 +2,8 @@
 // For each member: a fresh page, its setup (probe.setup.mjs + the member's own `before`), then a
 // real press. While the press is held, the element is sampled on every frame, so a short squash
 // animation that is already over at the end of the hold is still seen.
-import { test, expect, type BrowserContext, type Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { test, expect } from "./test";
 import { FAMILIES } from "./families";
 
 type Member = {

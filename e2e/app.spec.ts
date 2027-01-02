@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
 
 const SCREENS = ["/", "/?lieu=parking%3A38185-P-003", "/?lieu=agency%3AAL", "/?lieu=citiz%3A727", "/?lieu=cam%3ARondeau_S", "/itineraire", "/horaires", "/horaires/SEM%3AA", "/titres", "/titres/connexion?error=access_denied", "/titres/reductions", "/reglages", "/reglages/confidentialite", "/reglages/sources"];

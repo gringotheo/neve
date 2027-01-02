@@ -2,7 +2,6 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Mou
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePageSetup } from "../hooks/usePageSetup";
-import { useIsDesktop } from "../hooks/useIsDesktop";
 import { useBigStops, useStops, useStopsRoutes } from "../hooks/useNetwork";
 import { StopLineBadges } from "../components/StopLineBadges";
 import { usePlaces } from "../hooks/usePlaces";
@@ -12,7 +11,7 @@ import { useFlip } from "../hooks/useFlip";
 import { useRecents } from "../store/recents";
 import { usePosition } from "../store/position";
 import { useTrip } from "../store/trip";
-import { BottomSheet } from "../components/BottomSheet";
+import { MapPanel } from "../components/MapPanel";
 import { CalendarIcon, ChevronIcon, ClockIcon, CloseIcon, HouseIcon, LocateIcon, PinIcon, PlaceIcon, StarIcon, SwapIcon } from "../components/Icons";
 import { DateSheet, TimeSheet } from "../components/DateTimeSheets";
 import { clockOf, nowWall } from "../lib/timetable";
@@ -39,7 +38,6 @@ const stopPoint = (s: Cluster): TripPoint => ({ kind: "stop", code: s.code, name
 export function RouteScreen() {
   const { t } = useTranslation();
   usePageSetup(t("route.title"));
-  const desktop = useIsDesktop();
   const to = useTrip((s) => s.to);
   // Opening the tab with no destination yet: straight to "Vers où ?".
   const [editing, setEditing] = useState<Field | null>(() => (to ? null : "to"));
@@ -64,30 +62,25 @@ export function RouteScreen() {
   if (raised && selected !== null) setRaised(0);
   const tall = raised > 0;
 
-  const panel = (
-    <RoutePanel
-      editing={editing}
-      setEditing={setEditing}
-      selected={selected}
-      follow={follow}
-      onFieldFocus={() => setRaised((n) => n + 1)}
-    />
-  );
-  if (desktop) return <div className="panel-body">{panel}</div>;
   return (
-    <div className="map-screen">
-      <BottomSheet
-        label={t("route.title")}
-        expandLabel={t("sheet.expand")}
-        collapseLabel={t("sheet.collapse")}
-        // Typing From / To and an opened trip: large (a trip: only as tall as its steps); Démarrer: medium, the map follows you above it; the list: the app's one height.
-        auto={
-          follow ? { snap: 1, key: "follow" } : tall ? { snap: 2, key: `search-${raised}` } : selected !== null ? { snap: 2, key: "trip", fit: true } : null
-        }
-      >
-        {panel}
-      </BottomSheet>
-    </div>
+    <MapPanel
+      wideClass="panel-body"
+      label={t("route.title")}
+      expandLabel={t("sheet.expand")}
+      collapseLabel={t("sheet.collapse")}
+      // Typing From / To and an opened trip: large (a trip: only as tall as its steps); Démarrer: medium, the map follows you above it; the list: the app's one height.
+      auto={
+        follow ? { snap: 1, key: "follow" } : tall ? { snap: 2, key: `search-${raised}` } : selected !== null ? { snap: 2, key: "trip", fit: true } : null
+      }
+    >
+      <RoutePanel
+        editing={editing}
+        setEditing={setEditing}
+        selected={selected}
+        follow={follow}
+        onFieldFocus={() => setRaised((n) => n + 1)}
+      />
+    </MapPanel>
   );
 }
 

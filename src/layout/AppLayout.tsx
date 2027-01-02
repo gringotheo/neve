@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { TabBar } from "../components/TabBar";
@@ -23,8 +24,32 @@ export function AppLayout() {
   useCheckWhenOffline();
   useForgetAccount();
   const onMap = isMapPath(pathname);
-  const [mapUsed, setMapUsed] = useState(onMap);
-  if (onMap && !mapUsed) setMapUsed(true);
+  // The wide layout always shows the map. Once made, it stays made.
+  const [mapUsed, setMapUsed] = useState(onMap || desktop);
+  if ((onMap || desktop) && !mapUsed) setMapUsed(true);
+
+  // Turning a phone swaps layouts. The map and the page must not be made again, so there is one
+  // tree, and the map lives in a box of its own that is moved (not remade) to its place: Tab
+  // reaches the page's panel before the map on the wide layout, the map before the page on a phone.
+  const app = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLElement>(null);
+  const [mapHost] = useState(() => {
+    const el = document.createElement("div");
+    el.style.display = "contents";
+    return el;
+  });
+  useLayoutEffect(() => {
+    // A moved node loses the focus.
+    const focused = mapHost.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    if (desktop) {
+      app.current?.appendChild(mapHost);
+      // What the phone's sheet wrote on the frame means nothing to the panel.
+      frame.current?.style.removeProperty("--sheet-visible");
+      for (const name of ["data-sheet-dragging", "data-sheet-high", "data-sheet-size"]) frame.current?.removeAttribute(name);
+    } else frame.current?.insertBefore(mapHost, page.current);
+    focused?.focus({ preventScroll: true });
+  }, [desktop, mapHost]);
 
   // After a navigation (not on first load), move focus to the new screen's
   // heading so screen-reader users hear where they landed.
@@ -35,47 +60,36 @@ export function AppLayout() {
     previous.current = pathname;
   }, [pathname]);
 
-  const skipLink = (
-    <a className="skip-link" href="#main">
-      {t("app.skipToContent")}
-    </a>
-  );
-  const main = (
-    <main id="main" className="app-main" tabIndex={-1}>
-      <Outlet />
-    </main>
-  );
-
-  if (desktop) {
-    // The panel comes first in the page so Tab reaches it before the map.
-    return (
-      <div className="app app-desktop">
-        {skipLink}
-        <div className="desktop-panel">
-          <TabBar />
-          {main}
-        </div>
-        <div className="desktop-map">
-          <MapStage />
-        </div>
-      </div>
-    );
-  }
-  // Phone: the map is created the first time a map screen opens, then kept alive behind the
-  // other tabs (hidden, not removed) so coming back shows it at once, already drawn
-  // . The map screens draw only their sheet over it.
+  // Phone: skip link, the map (made the first time a map screen opens, then kept, hidden, behind
+  // the other tabs), the screen over it, the tab bar. Wide: the panel (tabs, screen), then the map.
   return (
-    <div className="app">
-      {skipLink}
-      <div className="phone-stage" data-sheet-host="" data-map={onMap || undefined}>
-        {mapUsed && (
-          <div className="phone-map" data-off={!onMap || undefined} inert={!onMap}>
-            <MapStage />
-          </div>
-        )}
-        {main}
+    <div ref={app} className={desktop ? "app app-desktop" : "app"}>
+      <a className="skip-link" href="#main">
+        {t("app.skipToContent")}
+      </a>
+      <div
+        ref={frame}
+        className={desktop ? "desktop-panel" : "phone-stage"}
+        data-sheet-host={desktop ? undefined : ""}
+        data-map={(!desktop && onMap) || undefined}
+      >
+        {desktop && <TabBar />}
+        <main ref={page} id="main" className="app-main" tabIndex={-1}>
+          <Outlet />
+        </main>
       </div>
-      <TabBar />
+      {!desktop && <TabBar />}
+      {mapUsed &&
+        createPortal(
+          <div
+            className={desktop ? "desktop-map" : "phone-map"}
+            data-off={(!desktop && !onMap) || undefined}
+            inert={!desktop && !onMap}
+          >
+            <MapStage />
+          </div>,
+          mapHost
+        )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
 import { AIRWEB_PASS } from "../src/test/fixtures";
 import { mockAccount } from "./mockAccount";

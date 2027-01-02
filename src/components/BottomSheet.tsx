@@ -27,6 +27,11 @@ interface Props {
    * leaves no empty band under it (a short trip opened large).
    */
   auto?: { snap: number; key: string; fit?: boolean } | null;
+  /**
+   * The wide layout, where there is no sheet: the same elements with nothing of their own (no
+   * handle, drag, height or frame), so what they hold is not made again when a phone is turned.
+   */
+  plain?: boolean;
   children: ReactNode;
 }
 
@@ -52,6 +57,7 @@ export function BottomSheet({
   expandLabel,
   collapseLabel,
   auto = null,
+  plain = false,
   children,
 }: Props) {
   const sheet = useRef<HTMLElement>(null);
@@ -85,10 +91,17 @@ export function BottomSheet({
   // The content's own height + the grab bar, for a `fit` moment (null: not measured, or no fit).
   const [fitPx, setFitPx] = useState<number | null>(null);
   const fit = !!auto?.fit;
+  // Back from the wide layout it is placed anew: at its height at once, without a slide.
+  if (plain && (height || placed || startPx !== null || dragVisible !== null)) {
+    setHeight(0);
+    setPlaced(false);
+    setStartPx(null);
+    setDragVisible(null);
+  }
   useLayoutEffect(() => {
     const el = body.current;
     const content = el?.firstElementChild;
-    if (!fit || !el || !content) {
+    if (plain || !fit || !el || !content) {
       setFitPx(null);
       return;
     }
@@ -98,7 +111,11 @@ export function BottomSheet({
     const ro = new ResizeObserver(measure);
     ro.observe(content);
     return () => ro.disconnect();
-  }, [fit, autoKey]);
+  }, [fit, autoKey, plain]);
+  // A phone turned in mid-drag: the finger's release never reaches the handle, forget the drag.
+  useEffect(() => {
+    if (plain) drag.current = null;
+  }, [plain]);
   const base = sheetHeights(height);
   const snaps = fitPx === null ? base : [base[0], base[1], Math.max(base[1], Math.min(base[2], Math.ceil(fitPx)))];
 
@@ -106,7 +123,7 @@ export function BottomSheet({
   // height for a frame.
   useLayoutEffect(() => {
     const parent = sheet.current?.parentElement;
-    if (!parent) return;
+    if (!parent || plain) return;
     const measure = () => setHeight(parent.clientHeight);
     measure();
     if (typeof ResizeObserver === "undefined") {
@@ -116,7 +133,7 @@ export function BottomSheet({
     const ro = new ResizeObserver(measure);
     ro.observe(parent);
     return () => ro.disconnect();
-  }, []);
+  }, [plain]);
 
   // A moment starts (search, a trip…): its height; it ends: back to the shared height (what the
   // user last chose, a drag during the moment included). Set during render, so the new content
@@ -200,7 +217,7 @@ export function BottomSheet({
   // slides on its own: the screen raises it from the field's focus.
   useEffect(() => {
     const el = sheet.current;
-    if (!el) return;
+    if (!el || plain) return;
     const isField = (t: EventTarget | null): t is HTMLInputElement | HTMLTextAreaElement =>
       t instanceof HTMLTextAreaElement ||
       (t instanceof HTMLInputElement && ["search", "text", "email", "tel", "url", "number", "password"].includes(t.type));
@@ -226,7 +243,7 @@ export function BottomSheet({
       el.removeEventListener("touchstart", onStart);
       el.removeEventListener("touchend", onEnd);
     };
-  }, []);
+  }, [plain]);
 
   // Tell the screen how much of it the sheet covers, so things on the map (the credits ⓘ)
   // can sit just above it and follow it.
@@ -298,40 +315,47 @@ export function BottomSheet({
   };
 
   const atTop = snap >= top && dragVisible === null;
+  const none = plain ? { display: "contents" } : undefined;
   return (
     <section
       ref={sheet}
-      className={`sheet${dragVisible !== null ? " dragging" : ""}`}
-      aria-label={label}
+      className={plain ? undefined : `sheet${dragVisible !== null ? " dragging" : ""}`}
+      aria-label={plain ? undefined : label}
       // Whole pixels: a fractional offset blurs every letter in the sheet on non-retina screens.
-      style={{ transform: height ? `translateY(${Math.round(height - visible)}px)` : undefined }}
-      data-snap={snap}
-      data-size={SHEET_SIZES[snap]}
+      style={none ?? { transform: height ? `translateY(${Math.round(height - visible)}px)` : undefined }}
+      data-snap={plain ? undefined : snap}
+      data-size={plain ? undefined : SHEET_SIZES[snap]}
       data-placed={placed || undefined}
     >
+      {!plain && (
+        <div
+          className="sheet-grab"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          // With the pointer captured (see onPointerDown), Chrome sends a mouse click to this
+          // bar, not to the handle button inside it. Clicks on the button itself are handled
+          // by the button; this only catches the redirected ones.
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onHandleClick();
+          }}
+        >
+          <button
+            type="button"
+            className="sheet-handle"
+            aria-label={atTop ? collapseLabel : expandLabel}
+            aria-expanded={atTop}
+            onClick={onHandleClick}
+            onKeyDown={onHandleKey}
+          />
+        </div>
+      )}
       <div
-        className="sheet-grab"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        // With the pointer captured (see onPointerDown), Chrome sends a mouse click to this
-        // bar, not to the handle button inside it. Clicks on the button itself are handled
-        // by the button; this only catches the redirected ones.
-        onClick={(e) => {
-          if (e.target === e.currentTarget) onHandleClick();
-        }}
+        ref={body}
+        className={plain ? undefined : "sheet-body"}
+        style={none ?? { maxHeight: height ? (placed ? bodyPx : visible) - GRAB_PX : undefined }}
       >
-        <button
-          type="button"
-          className="sheet-handle"
-          aria-label={atTop ? collapseLabel : expandLabel}
-          aria-expanded={atTop}
-          onClick={onHandleClick}
-          onKeyDown={onHandleKey}
-        />
-      </div>
-      <div ref={body} className="sheet-body" style={{ maxHeight: height ? bodyPx - GRAB_PX : undefined }}>
         {children}
       </div>
     </section>

@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import { mockSignedIn } from "./mocks";
 
 // The iPhone app shows the site under the clock and, sideways, beside the camera cutout. Chromium
@@ -193,5 +194,23 @@ for (const [width, height] of [
     console.log(`${width} centre while arriving: ${centres.map((c) => c.toFixed(1)).join(" ")}`);
     expect(centres).toHaveLength(5);
     for (const c of centres) expect(Math.abs(c - centres[4])).toBeLessThanOrEqual(1);
+  });
+}
+
+// The labels sat 48 px above the edge of a phone with a home bar.
+for (const [bottom, height] of [
+  [34, 28],
+  [0, 8],
+] as const) {
+  test(`the tab bar keeps ${height} px under the tabs with a ${bottom} px home bar`, async ({ page }) => {
+    await setInsets(page, { ...UPRIGHT, bottom });
+    await page.goto("/reglages");
+    const bar = await box(page, ".tabbar");
+    expect(bar.y + bar.height).toBe(844);
+    for (const tab of await page.locator(".tab").all()) {
+      const b = (await tab.boundingBox())!;
+      expect(b.height).toBeGreaterThanOrEqual(44);
+      expect(bar.y + bar.height - (b.y + b.height)).toBe(height);
+    }
   });
 }

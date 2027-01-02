@@ -23,7 +23,7 @@ import { tripGeoJSON } from "../lib/trips";
 import { distanceM, formatDistance, nearestStops, pickNearby } from "../lib/nearby";
 import { reachable, walkMinutes } from "../lib/leave";
 import { RowBadge, Wait } from "../components/Departures";
-import { BottomSheet } from "../components/BottomSheet";
+import { MapPanel } from "../components/MapPanel";
 import { LayersSheet } from "../components/LayersSheet";
 import { PoiSummary } from "./PoiSummary";
 import { useParkingLive, useVisiblePois } from "../hooks/usePois";
@@ -174,7 +174,6 @@ export function HorairesScreen() {
   const { t } = useTranslation();
   usePageSetup(t("schedule.title"));
   const navigate = useNavigate();
-  const desktop = useIsDesktop();
   const sel = useStopSelection();
   const [searching, setSearching] = useState(false);
   const lineId = sel.lineId;
@@ -187,19 +186,17 @@ export function HorairesScreen() {
   ) : (
     <ScheduleScreen onSearchingChange={setSearching} />
   );
-  if (desktop) return lineId ? <div className="panel-body">{content}</div> : content;
   return (
-    <div className="map-screen">
-      <BottomSheet
-        label={t("sheet.label")}
-        expandLabel={t("sheet.expand")}
-        collapseLabel={t("sheet.collapse")}
-        // Large while it searches or shows a line (you came for the times); otherwise the app's height.
-        auto={lineId ? { snap: 2, key: "line" } : searching ? { snap: 2, key: "search" } : null}
-      >
-        {content}
-      </BottomSheet>
-    </div>
+    <MapPanel
+      wideClass={lineId ? "panel-body" : undefined}
+      label={t("sheet.label")}
+      expandLabel={t("sheet.expand")}
+      collapseLabel={t("sheet.collapse")}
+      // Large while it searches or shows a line (you came for the times); otherwise the app's height.
+      auto={lineId ? { snap: 2, key: "line" } : searching ? { snap: 2, key: "search" } : null}
+    >
+      {content}
+    </MapPanel>
   );
 }
 
@@ -211,7 +208,6 @@ export function HorairesScreen() {
 export function MapScreen() {
   const { t } = useTranslation();
   usePageSetup(t("map.title"));
-  const desktop = useIsDesktop();
   const sel = useStopSelection();
   const { stopCode, lineId, poiKey, onlyLine, fiche, fromMap, openFull, canGoBack, selectStop, leaveLine, goBack, setLineParams } = sel;
 
@@ -236,29 +232,20 @@ export function MapScreen() {
     <HomeSheet onSearchingChange={setSearching} />
   );
 
-  if (desktop) {
-    return (
-      <div className="panel-body">
-        {heading}
-        {content}
-      </div>
-    );
-  }
   return (
-    <div className="map-screen">
-      {heading}
-      <BottomSheet
-        label={t("sheet.label")}
-        expandLabel={t("sheet.expand")}
-        collapseLabel={t("sheet.collapse")}
-        // Search needs room above the keyboard; the fiche horaire is a long table.
-        auto={
-          fiche ? { snap: 2, key: "fiche" } : openFull ? { snap: 2, key: "line" } : searching && !stopCode && !lineId ? { snap: 2, key: "search" } : null
-        }
-      >
-        {content}
-      </BottomSheet>
-    </div>
+    <MapPanel
+      wideClass="panel-body"
+      heading={heading}
+      label={t("sheet.label")}
+      expandLabel={t("sheet.expand")}
+      collapseLabel={t("sheet.collapse")}
+      // Search needs room above the keyboard; the fiche horaire is a long table.
+      auto={
+        fiche ? { snap: 2, key: "fiche" } : openFull ? { snap: 2, key: "line" } : searching && !stopCode && !lineId ? { snap: 2, key: "search" } : null
+      }
+    >
+      {content}
+    </MapPanel>
   );
 }
 
@@ -315,6 +302,10 @@ export function MapStage() {
   const frameBottom = useSheetFrame((st) => st.bottom);
   const frameSize = useSheetFrame((st) => st.size);
   const frame = useMemo(() => (frameBottom !== null && frameSize ? { bottom: frameBottom, size: frameSize } : null), [frameBottom, frameSize]);
+  // No sheet on the wide layout: the height it settled at is forgotten, and reported again after.
+  useEffect(() => {
+    if (desktop) useSheetFrame.setState({ bottom: null, size: null });
+  }, [desktop]);
   // The + / − buttons: each tap is a new request the map acts on once.
   const [zoomRequest, setZoomRequest] = useState({ id: 0, delta: 0 });
   const zoomBy = (delta: number) => setZoomRequest((r) => ({ id: r.id + 1, delta }));
@@ -370,22 +361,16 @@ export function MapStage() {
           onMoveEnd={onMoveEnd}
           zoomRequest={zoomRequest}
           frame={desktop ? null : frame}
+          wide={desktop}
         />
       </Suspense>
 
-      {desktop ? (
-        // Computer: Réglages above layers + locate at the top right, + / − at the bottom right
-        //.
-        <div className="map-side">
-          {gear}
-          {buttons}
-        </div>
-      ) : (
-        <>
-          {gear}
-          {buttons}
-        </>
-      )}
+      {/* Computer: Réglages above layers + locate at the top right. The same box on a phone, without
+          a look of its own, so turning keeps an open "Sur la carte". */}
+      <div className={desktop ? "map-side" : undefined} style={desktop ? undefined : { display: "contents" }}>
+        {gear}
+        {buttons}
+      </div>
       {/* Phone too (one hand, no pinch): just above the credits ⓘ. */}
       <div className="map-buttons map-zoom">
         <button type="button" className="map-button" aria-label={t("map.zoomIn")} onClick={() => zoomBy(1)}>

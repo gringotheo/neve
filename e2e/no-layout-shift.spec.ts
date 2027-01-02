@@ -3,7 +3,8 @@
 // Runs at every size in LAYOUT_SIZES (default phone + smallest-phone: wraps often show only at
 // 360), or a screen's own `sizes`. A screen with `growsBelow: "<selector>"` may grow from that
 // element down; nothing above it may move and its top stays put.
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import * as S from "./screens";
 import { SCREENS, SIZES, BLOCKS, offline, backOnline, type Screen } from "./screens";
 

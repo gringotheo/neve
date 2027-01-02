@@ -1,9 +1,10 @@
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockEvents, mockLine, mockStop } from "./mocks";
 import { CABLE_CALENDAR, CLUSTERS, PARKINGS } from "../src/test/fixtures";
 
-// Real-map checks (live M API + OpenFreeMap). They guard against the
+// Real-map checks (live M API, saved base map files). They guard against the
 // bugs that unit tests can't see: a 0 px map, a worker that fails to load,
 // and stops that never reach the map.
 

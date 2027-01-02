@@ -86,6 +86,8 @@ export interface TransitMapProps {
    * and medium the map frames what the sheet is about above it; on large it stays still.
    */
   frame?: { bottom: number; size: "small" | "medium" | "large" } | null;
+  /** The wide layout (no sheet): a change of it is a turned phone, not a reason to move. */
+  wide?: boolean;
   /** After the user moved or zoomed the map (Voi refreshes then, when stale). */
   onMoveEnd?: () => void;
 }
@@ -497,6 +499,8 @@ export default function TransitMap(props: TransitMapProps) {
   const flownRequest = useRef(props.positionRequest);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Centres the map again on the part left visible. */
+  const repad = useRef(() => {});
   // The stop the user last tapped on the map: no need to move the map for it.
   const tapped = useRef<string | null>(null);
   const tappedPoi = useRef<string | null>(null);
@@ -545,7 +549,25 @@ export default function TransitMap(props: TransitMapProps) {
         // part people can see, again whenever the window changes size.
         const el = container.current;
         map.setPadding(visiblePadding(el, latest.current.frame?.bottom));
-        map.on("resize", () => map?.setPadding(visiblePadding(el, latest.current.frame?.bottom)));
+        // Setting the padding is a jump: it would stop a move halfway (a phone turned while the
+        // map flies to a stop), so during a move it waits for the end, measured then.
+        const m = map;
+        let waiting = false;
+        const pad = () => {
+          // Following: each fix slides the map, so there is nearly always a move to wait for, and
+          // the dot stayed off screen meanwhile. Only a flight that zooms is left to end.
+          if (!m.isMoving() || (latest.current.followMe && !m.isZooming())) {
+            m.setPadding(visiblePadding(el, latest.current.frame?.bottom));
+          } else if (!waiting) {
+            waiting = true;
+            m.once("moveend", () => {
+              waiting = false;
+              pad();
+            });
+          }
+        };
+        repad.current = pad;
+        map.on("resize", pad);
 
         // Add our lines and stops as soon as the style is parsed, not on "load",
         // which waits for every base-map tile and font of the first view: the line data sat
@@ -848,6 +870,25 @@ export default function TransitMap(props: TransitMapProps) {
     if (!b.isEmpty()) map.fitBounds(b, { padding: 50, maxZoom: 16, duration: DUR.sheet });
   }, [ready, trip]);
 
+  // A phone turned (the layout swapped): the map keeps its centre and zoom, in the middle of the
+  // part now left visible. Resized here, once the new layout is in the page: MapLibre's own resize
+  // can come before it.
+  const wide = !!props.wide;
+  const wasWide = useRef(wide);
+  // What was open when the sheet came back: its first height is no reason to frame it again.
+  const turned = useRef<unknown[] | null>(null);
+  const subject = () => {
+    const p = latest.current;
+    return [p.selectedStop, p.selectedLine, p.selectedPoi, p.trip, p.followMe];
+  };
+  useEffect(() => {
+    if (wasWide.current === wide) return;
+    wasWide.current = wide;
+    // Before the map is ready nothing is framed yet: the first framing must still happen.
+    turned.current = wide || !ready ? null : subject();
+    mapRef.current?.resize();
+  }, [wide, ready]);
+
   // the sheet changed height (on release, with its slide): frame its subject (the line,
   // the trip, the stop, the place) in the part left visible, in one move with the sheet: the
   // padding is animated with the zoom, never set first (it jumped, then moved).
@@ -860,6 +901,12 @@ export default function TransitMap(props: TransitMapProps) {
     const el = container.current;
     if (!ready || !map || !el || !frame || window.matchMedia?.(DESKTOP_QUERY).matches) return;
     const padding = visiblePadding(el, frame.bottom);
+    const before = turned.current;
+    turned.current = null;
+    if (before && subject().every((v, i) => v === before[i])) {
+      repad.current();
+      return;
+    }
     const p = latest.current;
     const fit = (b: LngLatBounds, margin: number, maxZoom: number) => {
       const cam = map.cameraForBounds(b, {

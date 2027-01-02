@@ -7,7 +7,8 @@
 // shapes shrink. Each shape also has a bound: the card is never taller than its placeholder, and
 // never more than the measured gap shorter (+ 2 px), so a block growing or vanishing in the real
 // card, or in the placeholder, fails here. No "Mon compte" row gets shorter when the tickets arrive.
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import { SIZES, TICKET_SHAPES, ticketArriving } from "./screens";
 
 // Measured gap between placeholder and card, px: [phone, smallest-phone].

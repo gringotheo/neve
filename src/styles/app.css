@@ -19,7 +19,8 @@
   display: flex;
   background: var(--surface);
   border-top: 1px solid var(--line);
-  padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+  /* Lower than the home bar's full inset: the labels sat 48 px above the edge. Never under 8 px. */
+  padding: 6px 4px max(8px, calc(var(--safe-bottom) - 6px));
 }
 
 .tab {

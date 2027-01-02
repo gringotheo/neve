@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -32,17 +32,32 @@ vi.mock("../map/TransitMap", async () => {
 
 const originalMatchMedia = window.matchMedia;
 
+let isWide = false;
+const turnListeners = new Set<() => void>();
+
 function wideWindow(wide: boolean) {
+  isWide = wide;
+  turnListeners.clear();
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-    matches: wide && query === DESKTOP_QUERY,
+    get matches() {
+      return isWide && query === DESKTOP_QUERY;
+    },
     media: query,
     onchange: null,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
+    addEventListener: (_: string, fn: () => void) => query === DESKTOP_QUERY && turnListeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => turnListeners.delete(fn),
     addListener: vi.fn(),
     removeListener: vi.fn(),
     dispatchEvent: vi.fn(),
   }));
+}
+
+/** The phone is turned: the window crosses the wide layout's width. */
+function turn(wide: boolean) {
+  act(() => {
+    isWide = wide;
+    turnListeners.forEach((fn) => fn());
+  });
 }
 
 function renderApp(path = "/") {
@@ -157,5 +172,53 @@ describe("phone layout: the map is kept", () => {
     expect(container.querySelector(".phone-map")).toBeNull();
     await user.click(screen.getByRole("link", { name: "Carte" }));
     expect(await screen.findByTestId("map")).toBeInTheDocument();
+  });
+});
+
+/** True when `a` comes before `b` in the page, so Tab reaches it first. */
+const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe("turning the phone", () => {
+  it("keeps the map, the typed text and the focus, in each layout's tab order", async () => {
+    wideWindow(false);
+    const user = userEvent.setup();
+    const { container } = renderApp("/");
+    const map = await screen.findByTestId("map");
+    const field = screen.getByRole("searchbox", { name: "Chercher un arrêt, une ligne" });
+    await user.type(field, "Victor");
+    const nav = () => screen.getByRole("navigation", { name: "Navigation principale" });
+    const main = () => container.querySelector("main")!;
+    for (const wide of [true, false, true, false]) {
+      turn(wide);
+      expect(screen.getByTestId("map")).toBe(map);
+      expect(screen.getByRole("searchbox", { name: "Chercher un arrêt, une ligne" })).toBe(field);
+      expect(field).toHaveValue("Victor");
+      expect(field).toHaveFocus();
+      if (wide) {
+        expect(before(nav(), main())).toBe(true);
+        expect(before(main(), map)).toBe(true);
+        expect(container.querySelector(".sheet")).toBeNull();
+        expect(container.querySelector("[data-sheet-host], [data-sheet-size], [style*='--sheet-visible']")).toBeNull();
+      } else {
+        expect(before(map, main())).toBe(true);
+        expect(before(main(), nav())).toBe(true);
+        expect(container.querySelector(".sheet")).not.toBeNull();
+      }
+    }
+    expect(mounts.count).toBe(1);
+  });
+
+  it("keeps a page without a map, and a map once made", async () => {
+    wideWindow(false);
+    const { container } = renderApp("/reglages");
+    const title = await screen.findByRole("heading", { level: 1, name: "Réglages" });
+    turn(true);
+    const map = await screen.findByTestId("map");
+    turn(false);
+    expect(screen.getByRole("heading", { level: 1, name: "Réglages" })).toBe(title);
+    expect(title).not.toHaveFocus();
+    expect(screen.getByTestId("map")).toBe(map);
+    expect(container.querySelector(".phone-map")).toHaveAttribute("inert");
+    expect(mounts.count).toBe(1);
   });
 });
