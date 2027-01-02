@@ -484,6 +484,12 @@ a.stop-row:active::before,
   font-weight: 500;
 }
 
+/* The word's line box leaves more room under its baseline than there is above the icon: this
+   moves both down 2 px, so the space above and below looks the same. */
+.segment svg {
+  margin-top: 4px;
+}
+
 .segment[aria-checked="true"] {
   background: var(--surface);
   color: var(--text);
@@ -709,14 +715,15 @@ a.stop-row:active::before,
   display: none;
 }
 
-/* No network: as wide as its words, centred between ⚙ and the map buttons, like the status
-   message (which drops under it). */
+/* No network: as wide as its words (200 px at least, less where the room is narrower), centred
+   between ⚙ and the map buttons, like the status message (which drops under it). */
 .offline-pill {
   position: absolute;
   top: calc(12px + var(--safe-top));
   left: 70px;
   right: 70px;
   width: fit-content;
+  min-width: min(200px, calc(100% - 140px));
   max-width: calc(100% - 140px);
   margin-inline: auto;
   z-index: 4;
@@ -2111,7 +2118,8 @@ div.info-card {
     margin: 0 0 16px;
   }
 
-  /* Both centred between the panel and the side buttons, as wide as their words. */
+  /* Both centred between the panel and the side buttons, as wide as their words (the pill keeps
+     its 200 px minimum). */
   .desktop-map .offline-pill,
   .desktop-map .map-status {
     top: calc(16px + var(--safe-top));

@@ -268,6 +268,9 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
   it("hour: an hour : minute wheel (spin buttons for the keyboard), then Terminé", async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 10, 19, 11), toFake: ["Date"] }); // the wheel and the timetable start from the clock
     try {
+      // M's page is built around the clock: built again here, or its times are the real hour's and
+      // the fiche rightly moves on past them.
+      vi.stubGlobal("fetch", vi.fn(apiFetch()));
       const user = userEvent.setup();
       renderPanel();
       await screen.findByRole("table");
@@ -284,6 +287,7 @@ describe("Horaires: fiche horaire (inside the line's sheet)", () => {
       await user.click(within(sheet).getByRole("button", { name: "Terminé" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(screen.getByRole("button", { name: /Heure :\s?08:30/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^Date :.*19 nov/ })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

@@ -77,7 +77,7 @@
     --warn-soft: #2d1d13;
     --map-land: #111c1d;
     --map-hill: #162527;
-    --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.5);
+    --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.3);
     --shadow-float: 0 2px 10px rgba(0, 0, 0, 0.45);
     --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.55);
     --track-off: #4a6264;
@@ -103,7 +103,7 @@
   --warn-soft: #2d1d13;
   --map-land: #111c1d;
   --map-hill: #162527;
-  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.5);
+  --shadow-sheet: 0 -6px 24px rgba(0, 0, 0, 0.3);
   --shadow-float: 0 2px 10px rgba(0, 0, 0, 0.45);
   --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.55);
   --track-off: #4a6264;

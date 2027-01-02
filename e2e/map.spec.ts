@@ -577,6 +577,8 @@ test("a line opened from Horaires frames only the line when I'm far from it", as
 // A line open shows only its own stops, and tapping one makes it the line's
 // stop in the same tab (from Horaires it used to jump to Carte).
 test("a line in Horaires: the map shows only its stops, and a tap on one stays in Horaires", async ({ page }) => {
+  // Late at night the line lists only the stops of its last trips, not Victor Hugo.
+  await page.clock.setFixedTime(nextWeekdayMorning());
   await page.goto("/horaires/SEM%3AA");
   await waitForMap(page);
   type M = { getFilter(id: string): unknown; jumpTo(o: object): void; project(p: [number, number]): { x: number; y: number }; getCanvas(): HTMLCanvasElement };

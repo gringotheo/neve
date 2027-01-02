@@ -93,6 +93,34 @@ for (const width of [360, 390, 690]) {
   });
 }
 
+// With nothing but "Hors ligne" to say, the minimum width is what sizes the pill.
+for (const [width, height, expected] of [
+  [320, 640, 180], // no room for 200: what is left between two 70 px sides
+  [360, 844, 200],
+  [750, 372, 200], // wide: between the panel and the buttons
+] as const) {
+  test(`map: the offline pill keeps its minimum width with few words, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    // M never answers and nothing was ever loaded: no time to show under "Hors ligne".
+    await page.route("https://data.mobilites-m.fr/**", (route) => route.abort("internetdisconnected"));
+    await page.goto("/");
+    await expect(page.locator(".map-settings")).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+    const pill = page.locator(".offline-pill");
+    await expect(pill).toHaveText("Hors ligne");
+    const p = (await pill.boundingBox())!;
+    const before = (await page.locator(width >= 700 ? ".desktop-panel" : ".map-settings").boundingBox())!;
+    const side = (await page.locator(".map-buttons").first().boundingBox())!;
+    const left = p.x - (before.x + before.width);
+    const right = side.x - (p.x + p.width);
+    console.log(`${width} short: pill ${p.width.toFixed(1)}, clear ${left.toFixed(1)} / ${right.toFixed(1)}`);
+    expect(Math.abs(p.width - expected)).toBeLessThanOrEqual(1);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+    expect(Math.min(left, right)).toBeGreaterThanOrEqual(8);
+  });
+}
+
 test("Compte: once the network is back, the offline note goes and the account rows open again", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockAccount(page, [AIRWEB_PASS]);
