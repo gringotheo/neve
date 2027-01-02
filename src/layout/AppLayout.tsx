@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { TabBar } from "../components/TabBar";
 import { useApplySettings } from "../hooks/useApplySettings";
 import { useIsDesktop } from "../hooks/useIsDesktop";
+import { useForgetAccount } from "../hooks/useSession";
 import { useCheckWhenOffline } from "../hooks/useRetryWhenBack";
 import { MapStage } from "../screens/MapScreen";
 import { isMapPath } from "../lib/mapPaths";
@@ -20,6 +21,7 @@ export function AppLayout() {
   const desktop = useIsDesktop();
   useApplySettings();
   useCheckWhenOffline();
+  useForgetAccount();
   const onMap = isMapPath(pathname);
   const [mapUsed, setMapUsed] = useState(onMap);
   if (onMap && !mapUsed) setMapUsed(true);

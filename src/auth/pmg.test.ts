@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { airwebFetch, PmgError } from "./pmg";
+import { forgetTokens } from "./keycloak";
+import { useConnection } from "../store/connection";
 
 function answer(body: string, status = 200) {
   localStorage.setItem(
@@ -22,7 +24,8 @@ describe("account fetch", () => {
     await expect(airwebFetch("/shop/customer/orders")).resolves.toEqual([{ a: 1 }]);
     expect(f).toHaveBeenCalledWith(
       "https://api.grenoble.run.airweb.fr/shop/customer/orders",
-      expect.objectContaining({ headers: expect.objectContaining({ Authorization: "Bearer A" }) })
+      // Personal answers are not left in the browser's cache.
+      expect.objectContaining({ cache: "no-store", headers: expect.objectContaining({ Authorization: "Bearer A" }) })
     );
   });
 
@@ -36,5 +39,39 @@ describe("account fetch", () => {
     const e = await airwebFetch("/x").catch((x: unknown) => x);
     expect(e).toBeInstanceOf(PmgError);
     expect(e).toMatchObject({ status: 404, message: "Bills not found" });
+  });
+
+  it("drops an answer that arrives after the sign-out", async () => {
+    answer("[]");
+    let send!: (r: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (send = r))));
+    const late = airwebFetch("/shop/customer/wallet/tickets");
+    await new Promise((r) => setTimeout(r, 0));
+    forgetTokens();
+    send(new Response('[{"a":1}]'));
+    await expect(late).rejects.toMatchObject({ status: 401 });
+  });
+
+  it("stops a request still running at sign-out, without calling it a lost network", async () => {
+    answer("[]");
+    const aborted = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise<Response>((_, reject) =>
+            init.signal!.addEventListener("abort", () => {
+              aborted();
+              reject(new Error("aborted"));
+            })
+          )
+      )
+    );
+    const running = airwebFetch("/shop/customer/orders");
+    await new Promise((r) => setTimeout(r, 0));
+    forgetTokens();
+    expect(aborted).toHaveBeenCalled();
+    await expect(running).rejects.toMatchObject({ status: 401 });
+    expect(useConnection.getState().offline).toBe(false);
   });
 });

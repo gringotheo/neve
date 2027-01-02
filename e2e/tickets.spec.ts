@@ -229,3 +229,32 @@ for (const scheme of ["light", "dark"] as const) {
     expect(homeA11y.violations.map((v) => `Domicile: ${v.id}`)).toEqual([]);
   });
 }
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Compte: signing out stays on the page, at its top, title focused (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await signedIn(page, "2026-11-19T10:00:00Z");
+    const sent: string[] = [];
+    await page.route("https://pass.mobilites-m.fr/**/logout**", (route) => {
+      sent.push(`${route.request().method()} ${route.request().postData()}`);
+      return route.fulfill({ status: 204, headers: { "Access-Control-Allow-Origin": "*" } });
+    });
+    await page.goto("/titres");
+    await expect(page.getByRole("link", { name: "18-64 ans 30 Jours", exact: true })).toBeVisible();
+    await page.evaluate(() => ((window as unknown as { samePage: boolean }).samePage = true));
+    const out = page.getByRole("button", { name: "Se déconnecter" });
+    await out.scrollIntoViewIfNeeded();
+    const main = page.locator(".app-main");
+    expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+
+    await out.click();
+
+    await expect(page.getByRole("button", { name: /Se connecter/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Compte" })).toBeFocused();
+    expect(await main.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect.poll(() => sent).toEqual([expect.stringMatching(/^POST client_id=[^&]+&refresh_token=R$/)]);
+    expect(await page.evaluate(() => (window as unknown as { samePage?: boolean }).samePage)).toBe(true);
+    expect(await page.evaluate(() => [localStorage.getItem("m_tokens"), localStorage.getItem("m_alt_tickets")])).toEqual([null, null]);
+    expect((await axe(page)).violations.map((v) => v.id)).toEqual([]);
+  });
+}

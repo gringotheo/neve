@@ -10,6 +10,7 @@ import { forgetTokens } from "../auth/keycloak";
 import { airwebFetch } from "../auth/pmg";
 import { noteLiveAnswer, noteNoNetwork } from "../store/connection";
 import { AppRoutes } from "../App";
+import { goTo } from "../lib/goTo";
 import {
   AIRWEB_CARNET,
   AIRWEB_EXPIRED,
@@ -22,13 +23,14 @@ import {
 
 function renderApp(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { ...queryDefaults, retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
       </MemoryRouter>
     </QueryClientProvider>
   );
+  return { ...view, client };
 }
 
 /** Signed in, with Airweb answering `tickets` (the real shape, fake ids). */
@@ -47,6 +49,8 @@ function signedInWith(tickets: unknown) {
     )
   );
 }
+
+vi.mock("../lib/goTo", () => ({ goTo: vi.fn() }));
 
 const ID = encodeURIComponent(AIRWEB_PASS.contractId);
 
@@ -295,5 +299,121 @@ describe("Titres, signed in: one ticket", () => {
     signedInWith([AIRWEB_PASS]);
     renderApp("/titres/unknown");
     expect(await screen.findByText("Ce titre n'est plus sur votre compte M.")).toBeInTheDocument();
+  });
+});
+
+describe("Compte: signing out", () => {
+  const accountData = (client: QueryClient) =>
+    client
+      .getQueryCache()
+      .getAll()
+      .filter((q) => ["account", "airweb"].includes(q.queryKey[0] as string));
+
+  /** M confirms the logout call; everything else answers as signed in. */
+  function mConfirmsLogout() {
+    const signedInFetch = vi.mocked(fetch);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string | URL | Request, init?: RequestInit) =>
+        String(url).includes("/logout") ? Promise.resolve(new Response(null, { status: 204 })) : signedInFetch(url, init)
+      )
+    );
+  }
+
+  it("shows the signed-out page at once, at the top, title focused, nothing of the account kept", async () => {
+    signedInWith([AIRWEB_PASS]);
+    mConfirmsLogout();
+    vi.mocked(goTo).mockClear();
+    const user = userEvent.setup();
+    const { client } = renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    expect(accountData(client).length).toBeGreaterThan(0);
+    const main = document.getElementById("main")!;
+    main.scrollTop = 500;
+
+    await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
+
+    expect(screen.getByRole("button", { name: /Se connecter/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Compte" })).toHaveFocus();
+    expect(main.scrollTop).toBe(0);
+    expect(accountData(client).filter((q) => q.state.data !== undefined)).toEqual([]);
+    expect(localStorage.getItem("m_alt_tickets")).toBeNull();
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("does not keep tickets that arrive after the sign-out", async () => {
+    signedInWith([AIRWEB_PASS]);
+    mConfirmsLogout();
+    const others = vi.mocked(fetch);
+    let send: ((r: Response) => void) | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string | URL | Request, init?: RequestInit) =>
+        String(url).includes("/wallet/tickets") ? new Promise<Response>((r) => (send = r)) : others(url, init)
+      )
+    );
+    const user = userEvent.setup();
+    const { client } = renderApp("/titres");
+    await vi.waitFor(() => expect(send).toBeDefined());
+    await user.click(screen.getByRole("button", { name: "Se déconnecter" }));
+    await act(async () => {
+      send!(new Response(JSON.stringify([AIRWEB_PASS])));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(localStorage.getItem("m_alt_tickets")).toBeNull();
+    expect(accountData(client).filter((q) => q.state.data !== undefined)).toEqual([]);
+  });
+
+  it("empties the account data too when M ends the session", async () => {
+    signedInWith([AIRWEB_PASS]);
+    const { client } = renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    act(() => forgetTokens());
+    expect(accountData(client).filter((q) => q.state.data !== undefined)).toEqual([]);
+    expect(screen.getByRole("button", { name: /Se connecter/ })).toBeInTheDocument();
+  });
+
+  it("forgets what was typed in a change, with the session", async () => {
+    signedInWith([AIRWEB_PASS]);
+    const { client } = renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+    await act(() => client.getMutationCache().build(client, { mutationFn: async (v: string) => v }).execute("0612345678"));
+    expect(client.getMutationCache().getAll()).toHaveLength(1);
+    act(() => forgetTokens());
+    expect(client.getMutationCache().getAll()).toEqual([]);
+  });
+
+  it("drops the old account's tickets and loads the new ones when another tab changes account", async () => {
+    vi.setSystemTime(new Date("2026-11-19T10:00:00Z"));
+    const account = (sub: string) =>
+      JSON.stringify({ access_token: `h.${btoa(JSON.stringify({ sub }))}.s`, refresh_token: "R", expires_at: Date.now() + 3_600_000 });
+    signedInWith([AIRWEB_PASS]);
+    localStorage.setItem("m_tokens", account("alice"));
+    renderApp("/titres");
+    await screen.findByRole("link", { name: "18-64 ans 30 Jours" });
+
+    // The new account's tickets are held back: the old ones must be gone before anything replaces them.
+    signedInWith([AIRWEB_CARNET]);
+    const bob = account("bob");
+    localStorage.setItem("m_tokens", bob);
+    const answers = vi.mocked(fetch);
+    let send!: () => void;
+    const held = new Promise<void>((r) => (send = r));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        if (String(url).includes("/wallet/tickets")) await held;
+        return answers(url, init);
+      })
+    );
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "m_tokens", oldValue: account("alice"), newValue: bob, storageArea: localStorage })
+      );
+    });
+    await vi.waitFor(() => expect(screen.queryByRole("link", { name: "18-64 ans 30 Jours" })).toBeNull());
+    await act(async () => send());
+    expect(await screen.findByRole("link", { name: "10 voyages" })).toBeInTheDocument();
+    expect(localStorage.getItem("m_tokens")).toBe(bob);
   });
 });

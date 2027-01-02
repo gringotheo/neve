@@ -5,7 +5,7 @@
 
 import { AIRWEB, PMG } from "../config";
 import { REQUEST_TIMEOUT_MS } from "../api/client";
-import { getAccessToken } from "./keycloak";
+import { getAccessToken, sessionGuard, subscribe } from "./keycloak";
 import { noteLiveAnswer, noteNoNetwork } from "../store/connection";
 
 export class PmgError extends Error {
@@ -32,11 +32,17 @@ interface SendInit {
 
 /** A JSON answer from one of M's account servers with the user's token (GET unless told). */
 async function accountFetch<T>(url: string, extraHeaders: Record<string, string>, init: SendInit = { method: "GET" }): Promise<T> {
+  const stillOurs = sessionGuard();
+  const signedOut = () => new PmgError(401, "Signed out");
   const token = await getAccessToken();
   if (!token) throw new PmgError(401, "Not logged in");
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  // Signing out stops what is still running.
+  const unsubscribe = subscribe(() => {
+    if (!stillOurs()) ctrl.abort();
+  });
   let res: Response;
   try {
     const form = typeof FormData !== "undefined" && init.body instanceof FormData;
@@ -44,6 +50,7 @@ async function accountFetch<T>(url: string, extraHeaders: Record<string, string>
     res = await fetch(url, {
       method: init.method,
       signal: ctrl.signal,
+      cache: "no-store",
       headers: {
         Accept: "application/json",
         Authorization: `Bearer ${token}`,
@@ -54,10 +61,12 @@ async function accountFetch<T>(url: string, extraHeaders: Record<string, string>
       body: form ? (init.body as FormData) : json ? JSON.stringify(init.body) : undefined,
     });
   } catch (e) {
+    if (!stillOurs()) throw signedOut();
     noteNoNetwork();
     throw new PmgError(0, e instanceof Error ? e.message : "network");
   } finally {
     clearTimeout(timer);
+    unsubscribe();
   }
   // An answer, whatever it says: the network is back.
   noteLiveAnswer();
@@ -76,6 +85,8 @@ async function accountFetch<T>(url: string, extraHeaders: Record<string, string>
   // pmgback answers some reads with 200 and an empty body (`/v1/payment/me/info` with no card,
   // seen live): that is "nothing", not an error.
   const text = res.status === 204 ? "" : await res.text();
+  // Too late: nothing of the old account is handed on.
+  if (!stillOurs()) throw signedOut();
   if (!text.trim()) return null as T;
   try {
     return JSON.parse(text) as T;

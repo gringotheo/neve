@@ -709,12 +709,16 @@ a.stop-row:active::before,
   display: none;
 }
 
-/* No network: between ⚙ and the map buttons, like the status message (which drops under it). */
+/* No network: as wide as its words, centred between ⚙ and the map buttons, like the status
+   message (which drops under it). */
 .offline-pill {
   position: absolute;
   top: calc(12px + var(--safe-top));
   left: 70px;
   right: 70px;
+  width: fit-content;
+  max-width: calc(100% - 140px);
+  margin-inline: auto;
   z-index: 4;
   height: 46px;
   box-sizing: border-box;
@@ -1800,8 +1804,9 @@ a.stop-row:focus-visible {
 }
 
 /* ---------- Generic screens ---------- */
+/* 12 px on a phone: titles start level with the map's ⚙. The panel keeps 20 (wide rules). */
 .screen {
-  padding: 20px 16px 24px;
+  padding: 12px 16px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -2112,13 +2117,15 @@ div.info-card {
     top: calc(16px + var(--safe-top));
     left: var(--map-part-left);
     right: var(--map-part-right);
-    width: fit-content;
     max-width: none;
-    margin-inline: auto;
   }
 
   .desktop-map .offline-pill ~ .map-status {
     top: calc(72px + var(--safe-top));
+  }
+
+  .desktop-panel .screen {
+    padding-top: 20px;
   }
 
   .desktop-panel {

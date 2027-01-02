@@ -82,7 +82,8 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto("/titres");
     await expect(page.getByRole("link", { name: "18-64 ans 30 Jours", exact: true })).toBeVisible();
     await expect(page.getByText("Paiement")).toBeVisible();
-    expect((await box(page, "h1")).y).toBeGreaterThanOrEqual(47);
+    // The title's row starts level with the map's ⚙.
+    expect((await box(page, ".screen-header")).y).toBe(47 + 12);
     await page.locator(".app-main").evaluate((el) => el.scrollTo(0, 300));
     expect(await page.locator(".app-main").evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
     // What is drawn in the strip: the page's own background, nothing of the scrolled content.

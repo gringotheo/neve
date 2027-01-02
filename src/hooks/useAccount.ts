@@ -5,7 +5,7 @@ import { profileOf, serviceSections } from "../lib/account";
 import { useSession } from "./useSession";
 
 // The M account, read only. Every answer is personal data: kept in memory only (React
-// Query), never written to the device, gone at "Se déconnecter" (the page leaves for M's logout).
+// Query), never written to the device, removed when the session ends (`useForgetAccount`).
 // Paths and shapes seen live.
 
 const list = <T,>(x: T[] | null | undefined): T[] => (Array.isArray(x) ? x : []);

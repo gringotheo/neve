@@ -57,6 +57,42 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
+// Upright and narrow: the panel's sizes are checked in safe-areas.spec.ts.
+for (const width of [360, 390, 690]) {
+  test(`map: the offline pill is as wide as its words, centred, at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date("2026-11-05T13:32:00Z"));
+    // Last answered on 20 September at midnight: the longest the pill gets. M never answers.
+    await page.addInitScript(() => localStorage.setItem("m_alt_live_at", String(Date.parse("2026-09-19T22:00:00Z"))));
+    await page.route("https://data.mobilites-m.fr/**", (route) => route.abort("internetdisconnected"));
+    await page.goto("/");
+    const pill = page.locator(".offline-pill");
+    await expect(pill).toContainText("Données du 20 sept. à 00:00");
+    const m = await pill.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const words = el.querySelector(".offline-pill-text")!;
+      const icon = el.querySelector("svg")!;
+      return {
+        x: r.x,
+        width: r.width,
+        // Icon, words, the gap between them and the side padding.
+        content: words.getBoundingClientRect().right - icon.getBoundingClientRect().x + 28,
+        clipped: words.scrollWidth > words.clientWidth,
+      };
+    });
+    const gear = (await page.locator(".map-settings").boundingBox())!;
+    const side = (await page.locator(".map-buttons").first().boundingBox())!;
+    const left = m.x - (gear.x + gear.width);
+    const right = side.x - (m.x + m.width);
+    console.log(`${width}: pill ${m.width.toFixed(1)}, clear ${left.toFixed(1)} / ${right.toFixed(1)}`);
+    expect(Math.abs(m.width - m.content)).toBeLessThanOrEqual(1);
+    expect(m.clipped).toBe(false);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
+    expect(Math.min(left, right)).toBeGreaterThanOrEqual(1);
+  });
+}
+
 test("Compte: once the network is back, the offline note goes and the account rows open again", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockAccount(page, [AIRWEB_PASS]);

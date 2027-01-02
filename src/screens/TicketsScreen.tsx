@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { SkeletonTicket } from "../components/Skeleton";
@@ -24,9 +24,28 @@ import { M_WALLET_URL } from "../config";
  */
 export function TicketsScreen() {
   const signedIn = useSession();
+  const signingOut = useRef(false);
+
+  // Signing out stays on the page, and its button is at the bottom: show the top of the new
+  // content and focus its title, as after a navigation.
+  useEffect(() => {
+    if (signedIn || !signingOut.current) return;
+    signingOut.current = false;
+    const main = document.getElementById("main");
+    if (!main) return;
+    main.scrollTop = 0;
+    main.querySelector<HTMLElement>("h1")?.focus();
+  }, [signedIn]);
 
   if (!signedIn) return <SignInScreen />;
-  return <TicketList />;
+  return (
+    <TicketList
+      onSignOut={() => {
+        signingOut.current = true;
+        logout();
+      }}
+    />
+  );
 }
 
 /** Tickets read from Airweb, summarised at `now` (ms), usable first. */
@@ -41,7 +60,7 @@ function useSummaries(): { list: TicketSummary[] | undefined; now: number; query
   return { list, now, query };
 }
 
-function TicketList() {
+function TicketList({ onSignOut }: { onSignOut: () => void }) {
   const { t } = useTranslation();
   usePageSetup(t("account.title"));
   const { list, now, query } = useSummaries();
@@ -83,7 +102,7 @@ function TicketList() {
       </section>
       <AccountRows />
       <EditOnM />
-      <button type="button" className="text-button ticket-logout" onClick={logout}>
+      <button type="button" className="text-button ticket-logout" onClick={onSignOut}>
         {t("tickets.logout")}
       </button>
     </div>
