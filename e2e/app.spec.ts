@@ -52,6 +52,30 @@ test("settings are remembered after a reload", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
+// In dark a shadow under the chosen segment darkens the strip below it, and the strip above then
+// looks thicker.
+for (const [theme, system, shadowed] of [
+  ["system", "light", true],
+  ["light", "dark", true],
+  ["system", "dark", false],
+  ["dark", "light", false],
+] as const) {
+  test(`chosen segment: ${shadowed ? "a shadow" : "no shadow"} with theme "${theme}" on a ${system} phone`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: system });
+    await page.addInitScript((theme) => localStorage.setItem("m_alt_settings", JSON.stringify({ state: { theme }, version: 0 })), theme);
+    const chosen = page.getByRole("radio", { checked: true }).and(page.locator(".segment"));
+    const expectShadow = async () => {
+      if (shadowed) await expect(chosen).not.toHaveCSS("box-shadow", "none");
+      else await expect(chosen).toHaveCSS("box-shadow", "none");
+    };
+    await page.goto("/reglages");
+    await expectShadow();
+    await page.goto("/itineraire");
+    await page.locator("button.route-hour").click();
+    await expectShadow();
+  });
+}
+
 test("works with the keyboard only: skip link reaches the content", async ({ page }) => {
   await page.goto("/horaires");
   await page.keyboard.press("Tab");

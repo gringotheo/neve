@@ -494,7 +494,7 @@ a.stop-row:active::before,
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-segment);
 }
 
 /* ---------- Grouped list ---------- */
