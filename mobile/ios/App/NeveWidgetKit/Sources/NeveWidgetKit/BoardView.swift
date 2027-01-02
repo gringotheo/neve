@@ -24,19 +24,20 @@ public struct BoardView<Refresh: View>: View {
     public var body: some View {
         // Smaller phones have a widget 141 points high instead of 158.
         GeometryReader { space in
-            content(compact: space.size.height < 150)
+            content(space.size)
                 .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
         }
         .foregroundColor(theme.text)
     }
 
-    @ViewBuilder private func content(compact: Bool) -> some View {
+    @ViewBuilder private func content(_ space: CGSize) -> some View {
+        let compact = space.height < 150
         switch board.content {
         case .noFavorite: message("noFavorite", button: false)
         case .unavailable: message("unavailable", button: true)
         case .empty: message("empty", button: true)
         case .list(let rows):
-            if size == .small { smallList(rows, compact) } else { mediumList(rows, compact) }
+            if size == .small { smallList(rows, space, compact) } else { mediumList(rows, compact) }
         case .single(let row):
             if size == .small { smallSingle(row, compact) } else { mediumSingle(row, compact) }
         case .both(let a, let b): mediumBoth(a, b)
@@ -128,12 +129,18 @@ public struct BoardView<Refresh: View>: View {
 
     // MARK: all lines
 
-    private func smallList(_ rows: [BoardRow], _ compact: Bool) -> some View {
+    private func smallList(_ rows: [BoardRow], _ space: CGSize, _ compact: Bool) -> some View {
         // The "Horaires de" line and smaller phones need the room.
         let tight = old || compact
-        let timeSize: CGFloat = old ? 18 : (compact ? 19 : 22)
-        let firstGap: CGFloat = old ? 0 : (compact ? 2 : 10)
+        // The gap under the stop name gives way first, so both rows keep their full height.
+        let firstGap: CGFloat = old ? 0 : (compact ? 2 : min(10, space.height - 148))
         let margin: CGFloat = compact ? (old ? 8 : 9) : 12
+        // One size for both rows, so that the widest time fits beside the widest badge. The width of
+        // "00:00" or "59 min" in Manrope ExtraBold, for a size of 1.
+        let badge = 30 * CGFloat(rows.map(\.style.w).max() ?? 1)
+        let room: CGFloat = space.width - 14 - 12 - badge - 10 - (old ? 0 : 13)
+        let widest: CGFloat = board.show == .minutes ? 3.3 : 2.85
+        let timeSize: CGFloat = min(old ? 18 : (compact ? 19 : 22), (room / widest * 2).rounded(.down) / 2)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 text(board.stopName, 14, 800)
@@ -148,14 +155,18 @@ public struct BoardView<Refresh: View>: View {
                     VStack(alignment: .leading, spacing: tight ? 0 : 2) {
                         text(row.headsign, 12, 600, theme.muted)
                         if let time = row.times.first {
+                            // The word for a bus about to arrive is long: smaller, as in the one-line views, and it may still shrink a little.
+                            let soon = timeLabel(time.at, now: board.now, show: board.show) == .soon
                             HStack(spacing: 6) {
-                                text(label(time.at), timeSize, 800).minimumScaleFactor(0.6)
+                                text(label(time.at), soon ? timeSize * 0.6 : timeSize, 800).minimumScaleFactor(0.5)
                                 if !old { LiveDot(on: time.realtime, theme: theme) }
                             }
                         }
                     }
-                    Spacer(minLength: 0)
-                })
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // Never squeezed in height, which would shrink one time and not the other.
+                .fixedSize(horizontal: false, vertical: true))
                 .padding(.top, index == 0 ? firstGap : 0)
             }
             if let value = oldText {

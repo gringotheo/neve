@@ -20,10 +20,21 @@ final class PictureTests: XCTestCase {
         none.stopName = ""
         var gone = line
         gone.line = "SEM:E"
+        var allMinutes = stop
+        allMinutes.show = .minutes
+        // The soonest line, given the wide badge some lines have.
+        let first = try XCTUnwrap(departureRows(data.patterns ?? [], now: fixtureNow).first)
+        var wide = styles[first.routeId] ?? RouteStyle.unknown(first.routeId)
+        wide.w = 1.5
+        wide.r = 0.2
+        var wideStyles = styles
+        wideStyles[first.routeId] = wide
         let disruption = [Disruption(routeIds: ["SEM:B", "SEM:C1"], from: nil, to: nil)]
 
         let cases: [(String, BoardSettings, StopData?, [Disruption])] = [
             ("all", stop, data, []),
+            ("all-minutes", allMinutes, data, []),
+            ("all-wide-badge", stop, data, []),
             ("one-clock", way, data, []),
             ("one-minutes", minutes, data, []),
             ("both", line, data, []),
@@ -37,18 +48,23 @@ final class PictureTests: XCTestCase {
         let folder = ProcessInfo.processInfo.environment["WIDGET_SHOTS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
         if let folder = folder { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
 
-        // The fullest views, also drawn on a smaller phone.
-        let fullest: Set<String> = ["all", "one-minutes", "both", "disrupted-all", "disrupted-one", "old"]
+        // The fullest views, also drawn on smaller phones.
+        let fullest: Set<String> = ["all", "all-minutes", "all-wide-badge", "one-minutes", "both", "disrupted-all", "disrupted-one", "old"]
 
         for (name, settings, stopData, disruptions) in cases {
             for size in [BoardSize.small, BoardSize.medium] {
                 for scheme in [ColorScheme.light, ColorScheme.dark] {
-                    let board = Board.make(settings: settings, size: size, data: stopData, routes: styles, disruptions: disruptions, now: fixtureNow)
+                    let routes = name == "all-wide-badge" ? wideStyles : styles
+                    // Half a minute before the first departure, to show the word for a bus about to arrive.
+                    let now = name == "all-minutes" ? first.times[0].at.addingTimeInterval(-30) : fixtureNow
+                    let board = Board.make(settings: settings, size: size, data: stopData, routes: routes, disruptions: disruptions, now: now)
                     let base = "\(name)-\(size == .small ? "small" : "medium")-\(scheme == .dark ? "dark" : "light")"
                     let width: CGFloat = size == .small ? 158 : 338
                     try draw(board, size, scheme, width: width, height: 158, tinted: false, name: base, folder: folder)
                     if fullest.contains(name) {
-                        try draw(board, size, scheme, width: size == .small ? 141 : 292, height: 141, tinted: false, name: base + "-smaller-phone", folder: folder)
+                        for (small, medium, height, suffix) in [(141, 292, 141, "-smaller-phone"), (148, 321, 148, "-in-between-phone")] as [(CGFloat, CGFloat, CGFloat, String)] {
+                            try draw(board, size, scheme, width: size == .small ? small : medium, height: height, tinted: false, name: base + suffix, folder: folder)
+                        }
                     }
                     // Tinted Home Screens: one light ink on a dark ground.
                     if name == "disrupted-all" && scheme == .dark {
